@@ -15,7 +15,7 @@ import { PageIndicator } from "@/shared/components/ui/PageIndicator"
 import { Pagination } from "@/shared/components/ui/Pagination"
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
 import { useUsers } from "../api/queries"
-import { BethelPicker } from "../components/BethelPicker"
+import { BethelPicker } from "@/features/bethels/components/BethelPicker"
 import { UsersTable } from "../components/UsersTable"
 import { UsersList } from "../components/UsersList"
 

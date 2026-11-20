@@ -26,7 +26,7 @@ import {
 import { Separator } from "@/shared/components/separator"
 import { Back } from "@/shared/components/ui/Back"
 import { useInviteUser } from "../api/queries"
-import { BethelPicker } from "../components/BethelPicker"
+import { BethelPicker } from "@/features/bethels/components/BethelPicker"
 import { UserFormError } from "../components/UserFormError"
 import { invitationSchema, memberRoles, roles } from "../schemas"
 

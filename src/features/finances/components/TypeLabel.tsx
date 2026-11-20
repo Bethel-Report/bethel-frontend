@@ -1,12 +1,13 @@
-type LabelType = "Receita" | "Despesa"
+import type { TransactionType } from "../api/transactions"
+import { transactionTypeNames } from "../format"
 
-const LABEL_TYPE_MAP: Record<LabelType, string> = {
-  Receita: "bg-success-foreground text-success",
-  Despesa: "bg-destructive/10 text-destructive",
+const LABEL_TYPE_MAP: Record<TransactionType, string> = {
+  RECEITA: "bg-success-foreground text-success",
+  DESPESA: "bg-destructive/10 text-destructive",
 }
 
 type TypeLabelProps = {
-  type: LabelType
+  type: TransactionType
 }
 
 export function TypeLabel({ type }: TypeLabelProps) {
@@ -14,7 +15,7 @@ export function TypeLabel({ type }: TypeLabelProps) {
     <span
       className={`w-fit rounded-full px-2.5 py-1 text-sm font-semibold ${LABEL_TYPE_MAP[type]}`}
     >
-      {type}
+      {transactionTypeNames[type]}
     </span>
   )
 }

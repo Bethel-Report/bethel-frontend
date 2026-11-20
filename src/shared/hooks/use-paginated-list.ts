@@ -2,7 +2,7 @@ import { useState } from "react"
 import { hashKey, useQuery } from "@tanstack/react-query"
 import { apiRequest } from "@/shared/api/client"
 
-type PageResponse<T> = {
+export type PageResponse<T> = {
   content: T[]
   number: number
   size: number
@@ -13,17 +13,22 @@ type PageResponse<T> = {
 type PaginatedListOptions = {
   filters?: Record<string, string | number | boolean | undefined>
   pageSize: number
+  enabled?: boolean
 }
 
-export function usePaginatedList<T>(
+export function usePaginatedList<
+  T,
+  TPage extends PageResponse<T> = PageResponse<T>,
+>(
   endpoint: string,
-  { filters, pageSize }: PaginatedListOptions,
+  { filters, pageSize, enabled = true }: PaginatedListOptions,
 ) {
   const scope = hashKey([endpoint, filters, pageSize])
   const [pagination, setPagination] = useState({ scope, page: 1 })
   const page = pagination.scope === scope ? pagination.page : 1
 
   const query = useQuery({
+    enabled,
     queryKey: [endpoint, filters, pageSize, page],
     queryFn: ({ signal }) => {
       const [path, search] = endpoint.split("?", 2)
@@ -34,7 +39,7 @@ export function usePaginatedList<T>(
       params.set("page", String(page - 1))
       params.set("size", String(pageSize))
 
-      return apiRequest<PageResponse<T>>(`${path}?${params}`, { signal })
+      return apiRequest<TPage>(`${path}?${params}`, { signal })
     },
   })
 
@@ -51,6 +56,7 @@ export function usePaginatedList<T>(
   }
 
   return {
+    data: result,
     items,
     currentPage,
     totalPages,

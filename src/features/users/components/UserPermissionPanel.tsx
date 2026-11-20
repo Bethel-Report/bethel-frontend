@@ -17,7 +17,7 @@ import {
 } from "../api/queries"
 import type { UserPermission } from "../api/users"
 import { memberRoles, permissionSchema, roles } from "../schemas"
-import { BethelPicker } from "./BethelPicker"
+import { BethelPicker } from "@/features/bethels/components/BethelPicker"
 import { RoleField } from "./RoleField"
 import { UserFormError } from "./UserFormError"
 
@@ -111,10 +111,13 @@ export function RemoveUserPermission({
       title="Remover permissão?"
       description="Confirme a remoção do vínculo de permissão deste usuário."
       confirmLabel="Remover permissão"
-      destructive
       isPending={remove.isPending}
       error={remove.error?.message}
-      onConfirm={() => remove.mutate()}
+      onConfirm={() =>
+        remove.mutate(undefined, {
+          onSuccess: () => setConfirming(false),
+        })
+      }
     />
   )
 }
