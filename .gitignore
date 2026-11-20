@@ -36,3 +36,11 @@ Thumbs.db
 
 # docs
 docs/
+
+# Test suites
+tests/
+__tests__/
+*.test.[jt]s
+*.test.[jt]sx
+*.spec.[jt]s
+*.spec.[jt]sx

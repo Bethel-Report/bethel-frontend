@@ -31,6 +31,7 @@ const navItems = [
 
 const pageRoutes = [
   { path: "/betheis/novo", title: "Criar Bethel", navPath: "/betheis" },
+  { path: "/betheis/:id/editar", title: "Editar Bethel", navPath: "/betheis" },
   { path: "/betheis/:id", title: "Detalhes do Bethel", navPath: "/betheis" },
   { path: "/membros/novo", title: "Adicionar membro", navPath: "/membros" },
   { path: "/membros/:id", title: "Detalhes do membro", navPath: "/membros" },
@@ -68,14 +69,27 @@ export function AppLayout() {
     "Bethel Report"
   const navPathname = pageRoute?.navPath ?? pathname
 
+  const ownBethelId = user?.permission?.bethelId
+  const availableNavItems = navItems
+    .map((item) =>
+      item.to === "/betheis" && role !== "GRANDE_CONSELHO" && ownBethelId
+        ? { ...item, to: `/betheis/${ownBethelId}`, label: "Meu Bethel" }
+        : item,
+    )
+    .filter((item) => canAccess(role, item.to))
+  const activeNavPath =
+    navPathname === "/betheis" && role !== "GRANDE_CONSELHO"
+      ? pathname
+      : navPathname
+
   if (pathname === "/acesso") return <Outlet />
 
   return (
     <SidebarProvider mobileBreakpoint={1024}>
       <Navbar
         profile={profile}
-        pathname={navPathname}
-        navItems={navItems.filter((item) => canAccess(role, item.to))}
+        pathname={activeNavPath}
+        navItems={availableNavItems}
         isMember={isMember}
       />
       <div className="flex min-w-0 flex-1 flex-col">

@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { Plus, Search } from "lucide-react"
 import { Link } from "react-router"
-import { normalizeSearchText } from "@/lib/utils"
 import { Button } from "@/shared/components/button"
 import { Input } from "@/shared/components/input"
 import {
@@ -12,27 +11,28 @@ import {
   SelectValue,
 } from "@/shared/components/select"
 import { BethelCard } from "../components/BethelCard"
-import { bethels } from "../data"
+import { useBethels } from "../api/queries"
+import { EmptyState } from "@/shared/components/ui/EmptyState"
+import { ErrorState } from "@/shared/components/ui/ErrorState"
 import { PageIndicator } from "@/shared/components/ui/PageIndicator"
 import { Pagination } from "@/shared/components/ui/Pagination"
+import { Skeleton } from "@/shared/components/skeleton"
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
 
 const pageSize = 6
 
 export function BethelsPage() {
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
-  const [page, setPage] = useState(1)
 
-  const search = normalizeSearchText(query.trim())
-  const filteredBethels = bethels.filter(
-    (bethel) =>
-      (status === "all" || bethel.status === status) &&
-      (!search || normalizeSearchText(bethel.name).includes(search)),
+  const searchName = useDebouncedValue(query.trim())
+  const bethels = useBethels(
+    {
+      name: searchName || undefined,
+      active: status === "all" ? undefined : status === "Ativo",
+    },
+    pageSize,
   )
-  const totalPages = Math.max(1, Math.ceil(filteredBethels.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  const firstItem = (currentPage - 1) * pageSize
-  const visibleBethels = filteredBethels.slice(firstItem, firstItem + pageSize)
 
   return (
     <section aria-labelledby="bethels-title" className="w-full max-w-[1280px]">
@@ -69,63 +69,81 @@ export function BethelsPage() {
             className="h-11 bg-card pl-9 shadow-none"
             placeholder="Buscar bethel"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setPage(1)
-            }}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          <Select
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value)
-              setPage(1)
-            }}
+        <Select value={status} onValueChange={setStatus}>
+          <SelectTrigger
+            aria-label="Filtrar bethéis por situação"
+            className="h-11 w-full bg-card shadow-none md:w-[165px]"
           >
-            <SelectTrigger
-              aria-label="Filtrar bethéis por situação"
-              className="h-11 w-full bg-card shadow-none md:w-[165px]"
-            >
-              <SelectValue className="text-md">
-                <span className="text-muted-foreground">Situação:</span>{" "}
-                {status === "all" ? "Todos" : status}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent className="border-0">
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="Ativo">Ativo</SelectItem>
-              <SelectItem value="Inativo">Inativo</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+            <SelectValue>
+              <span className="text-muted-foreground">Situação:</span>{" "}
+              {status === "all" ? "Todos" : status}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent className="border-0">
+            <SelectItem value="all">Todos</SelectItem>
+            <SelectItem value="Ativo">Ativo</SelectItem>
+            <SelectItem value="Inativo">Inativo</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {visibleBethels.length > 0 ? (
+      {bethels.isFetching ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleBethels.map((bethel) => (
+          <Skeleton className="w-full h-[270px]" />
+          <Skeleton className="w-full h-[270px]" />
+          <Skeleton className="w-full h-[270px]" />
+          <Skeleton className="w-full h-[270px]" />
+          <Skeleton className="w-full h-[270px]" />
+          <Skeleton className="w-full h-[270px]" />
+        </div>
+      ) : bethels.isError ? (
+        <div className="mt-5">
+          <ErrorState
+            title="Não foi possível carregar os bethéis."
+            description="Tente carregar a listagem novamente."
+            onRetry={() => void bethels.refetch()}
+            isRetrying={bethels.isFetching}
+          />
+        </div>
+      ) : bethels.items.length > 0 ? (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {bethels.items.map((bethel) => (
             <BethelCard key={bethel.id} bethel={bethel} />
           ))}
         </div>
       ) : (
-        <div className="mt-5 rounded-lg border border-border bg-card px-6 py-12 text-center text-md text-muted-foreground shadow-sm">
-          Nenhum Bethel encontrado.
+        <div className="mt-5">
+          <EmptyState
+            title="Nenhum Bethel encontrado."
+            description={
+              status !== "all"
+                ? "Selecione outra situação ou ajuste a busca."
+                : searchName
+                  ? "Confira o nome digitado ou busque por outro termo."
+                  : "Os bethéis cadastrados aparecerão aqui."
+            }
+          />
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-md text-muted-foreground">
-        <PageIndicator
-          firstItem={filteredBethels.length === 0 ? 0 : firstItem + 1}
-          lastItem={Math.min(firstItem + pageSize, filteredBethels.length)}
-          totalItems={filteredBethels.length}
-        />
-        <Pagination
-          ariaLabel="Paginação de bethéis"
-          currentPage={currentPage}
-          totalPages={totalPages}
-          setPage={setPage}
-        />
-      </div>
+      {bethels.isSuccess && !bethels.isFetching && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-md text-muted-foreground">
+          <PageIndicator
+            firstItem={bethels.firstItem}
+            lastItem={bethels.lastItem}
+            totalItems={bethels.totalItems}
+          />
+          <Pagination
+            ariaLabel="Paginação de bethéis"
+            currentPage={bethels.currentPage}
+            totalPages={bethels.totalPages}
+            setPage={bethels.setPage}
+          />
+        </div>
+      )}
     </section>
   )
 }

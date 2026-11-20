@@ -65,6 +65,11 @@ const NewBethelPage = lazy(() =>
     default: m.NewBethelPage,
   })),
 )
+const EditBethelPage = lazy(() =>
+  import("@/features/bethels/pages/EditBethelPage").then((m) => ({
+    default: m.EditBethelPage,
+  })),
+)
 const BethelDetailsPage = lazy(() =>
   import("@/features/bethels/pages/BethelDetailsPage").then((m) => ({
     default: m.BethelDetailsPage,
@@ -100,6 +105,7 @@ export function AppRoutes() {
               <Route index path="/" element={<HomePage />} />
 
               <Route path="/betheis" element={<BethelsPage />} />
+              <Route path="/betheis/:id/editar" element={<EditBethelPage />} />
               <Route path="/betheis/:id" element={<BethelDetailsPage />} />
               <Route path="/betheis/novo" element={<NewBethelPage />} />
               <Route path="/postagens" element={<PostsPage />} />

@@ -14,6 +14,7 @@ export const pagesByRole: Record<Role, readonly string[]> = {
     "/betheis",
     "/betheis/novo",
     "/betheis/:id",
+    "/betheis/:id/editar",
     "/postagens",
     "/postagens/novo",
     "/postagens/:id",
@@ -27,8 +28,6 @@ export const pagesByRole: Record<Role, readonly string[]> = {
   ],
   CONSELHO_DE_BETHEL: [
     "/",
-    "/betheis",
-    "/betheis/novo",
     "/betheis/:id",
     "/postagens",
     "/postagens/novo",
@@ -38,8 +37,8 @@ export const pagesByRole: Record<Role, readonly string[]> = {
     "/membros/:id",
     "/financas",
   ],
-  MEMBRO_ATIVO: ["/", "/postagens", "/postagens/:id"],
-  MEMBRO_DE_MAIORIDADE: ["/", "/postagens", "/postagens/:id"],
+  MEMBRO_ATIVO: ["/", "/postagens", "/postagens/:id", "/betheis/:id"],
+  MEMBRO_DE_MAIORIDADE: ["/", "/postagens", "/postagens/:id", "/betheis/:id"],
 }
 
 const pageRoutes = [...new Set(Object.values(pagesByRole).flat())].map(
