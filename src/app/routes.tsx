@@ -80,6 +80,12 @@ const NewUserPage = lazy(() =>
     default: m.NewUserPage,
   })),
 )
+const EditUserPage = lazy(() =>
+  import("@/features/users/pages/EditUserPage").then((m) => ({
+    default: m.EditUserPage,
+  })),
+)
+
 const UserDetailsPage = lazy(() =>
   import("@/features/users/pages/UserDetailsPage").then((m) => ({
     default: m.UserDetailsPage,
@@ -120,6 +126,7 @@ export function AppRoutes() {
                 element={<EditFormStructurePage />}
               />
               <Route path="/membros/:id" element={<UserDetailsPage />} />
+              <Route path="/membros/:id/editar" element={<EditUserPage />} />
               <Route path="/membros/novo" element={<NewUserPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />

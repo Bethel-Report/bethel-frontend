@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Plus, Search } from "lucide-react"
 import { Link } from "react-router"
-import { normalizeSearchText } from "@/lib/utils"
+import { useAuth } from "@/features/auth/hooks/useAuth"
 import { Button } from "@/shared/components/button"
 import { Input } from "@/shared/components/input"
 import {
@@ -13,79 +13,69 @@ import {
 } from "@/shared/components/select"
 import { PageIndicator } from "@/shared/components/ui/PageIndicator"
 import { Pagination } from "@/shared/components/ui/Pagination"
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { useUsers } from "../api/queries"
+import { BethelPicker } from "../components/BethelPicker"
 import { UsersTable } from "../components/UsersTable"
 import { UsersList } from "../components/UsersList"
-import { users } from "../data"
 
-const pageSize = 5
+const pageSize = 6
 
 export function UsersPage() {
+  const { profile } = useAuth()
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
-  const [page, setPage] = useState(1)
+  const [bethel, setBethel] = useState("all")
+  const isGrandCouncil = profile?.permission?.role === "GRANDE_CONSELHO"
 
-  const search = normalizeSearchText(query.trim())
-  const filteredUsers = users.filter(
-    (user) =>
-      (status === "all" || user.status === status) &&
-      (!search || normalizeSearchText(user.email).includes(search)),
+  const email = useDebouncedValue(query.trim())
+  const users = useUsers(
+    {
+      email: email || undefined,
+      status: status === "all" ? undefined : status === "Ativo",
+      bethelId: isGrandCouncil && bethel !== "all" ? Number(bethel) : undefined,
+    },
+    pageSize,
   )
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  const firstItem = (currentPage - 1) * pageSize
-  const visibleUsers = filteredUsers.slice(firstItem, firstItem + pageSize)
 
   return (
-    <section aria-labelledby="users-title" className="w-full max-w-[1280px]">
-      <div className="flex flex-col md:flex-row items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[20px] font-bold leading-tight tracking-[-0.02em]">
-            Usuários e membros
-          </h1>
-          <p className="mt-1.5 text-lg text-muted-foreground">
-            Pessoas, vínculos e responsabilidades em um só lugar.
-          </p>
-        </div>
-        <div className="w-full md:w-fit flex justify-end">
-          <Button asChild className="h-auto text-md px-4 py-3">
-            <Link to="/membros/novo">
-              <Plus aria-hidden="true" />
-              Adicionar membro
-            </Link>
-          </Button>
-        </div>
+    <section
+      aria-labelledby="users-title"
+      className="w-full max-w-[1280px] space-y-5"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <h1 id="users-title" className="font-display text-[20px] font-bold">
+          Usuários e membros
+        </h1>
+        <Button asChild className="h-auto px-4 py-3 text-md">
+          <Link to="/membros/novo">
+            <Plus aria-hidden="true" />
+            Convidar membro
+          </Link>
+        </Button>
       </div>
 
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 md:mt-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="relative w-full md:max-w-96">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
-            aria-label="Buscar usuários por email"
+            aria-label="Buscar usuários por e-mail"
             className="h-11 bg-card pl-9 shadow-none"
-            placeholder="Buscar usuário"
+            placeholder="Buscar por e-mail"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setPage(1)
-            }}
+            onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          <Select
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value)
-              setPage(1)
-            }}
-          >
+        <div className="ml-auto flex w-full flex-col items-start gap-2 md:w-auto md:flex-row">
+          <Select value={status} onValueChange={setStatus}>
             <SelectTrigger
               aria-label="Filtrar por situação"
               className="h-11 w-full bg-card shadow-none md:w-[165px]"
             >
-              <SelectValue className="text-md">
+              <SelectValue>
                 <span className="text-muted-foreground">Situação:</span>{" "}
                 {status === "all" ? "Todos" : status}
               </SelectValue>
@@ -93,32 +83,39 @@ export function UsersPage() {
             <SelectContent className="border-0">
               <SelectItem value="all">Todos</SelectItem>
               <SelectItem value="Ativo">Ativo</SelectItem>
-              <SelectItem value="Pendente">Pendente</SelectItem>
               <SelectItem value="Inativo">Inativo</SelectItem>
             </SelectContent>
           </Select>
+          {isGrandCouncil && (
+            <div className="w-full md:w-48">
+              <BethelPicker value={bethel} onChange={setBethel} allowAll />
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="hidden md:block">
-          <UsersTable items={visibleUsers} />
+          <UsersTable query={users} pageSize={pageSize} />
         </div>
-        <div className="block md:hidden">
-          <UsersList items={visibleUsers} />
+        <div className="md:hidden">
+          <UsersList query={users} pageSize={pageSize} />
         </div>
-        <div className="flex min-h-[60px] items-center justify-between gap-3 border-t border-border px-5 text-md text-muted-foreground">
-          <PageIndicator
-            firstItem={filteredUsers.length === 0 ? 0 : firstItem + 1}
-            lastItem={Math.min(firstItem + pageSize, filteredUsers.length)}
-            totalItems={filteredUsers.length}
-          />
-          <Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            setPage={setPage}
-          />
-        </div>
+        {users.isSuccess && !users.isFetching && users.items.length > 0 && (
+          <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 border-t border-border px-5 text-md text-muted-foreground">
+            <PageIndicator
+              firstItem={users.firstItem}
+              lastItem={users.lastItem}
+              totalItems={users.totalItems}
+            />
+            <Pagination
+              ariaLabel="Paginação de usuários"
+              currentPage={users.currentPage}
+              totalPages={users.totalPages}
+              setPage={users.setPage}
+            />
+          </div>
+        )}
       </div>
     </section>
   )
