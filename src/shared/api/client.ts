@@ -18,10 +18,7 @@ export class ApiError extends Error {
 
 const base = new URL(env.API_URL, location.origin)
 
-export async function apiRequest<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
+async function request(path: string, options: RequestInit) {
   const url = new URL(path, base)
 
   if (url.origin !== base.origin || !url.pathname.startsWith("/api/")) {
@@ -41,7 +38,11 @@ export async function apiRequest<T>(
   const headers = new Headers(options.headers)
   headers.set("Authorization", `Bearer ${keycloak.token}`)
 
-  if (options.body) {
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
     headers.set("Content-Type", "application/json")
   }
 
@@ -60,5 +61,17 @@ export async function apiRequest<T>(
       body.errors,
     )
   }
+  return response
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const response = await request(path, options)
   return response.status === 204 ? (undefined as T) : response.json()
+}
+
+export async function apiDownload(path: string, options: RequestInit = {}) {
+  return (await request(path, options)).blob()
 }

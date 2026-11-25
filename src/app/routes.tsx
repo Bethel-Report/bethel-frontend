@@ -55,6 +55,11 @@ const NewPostPage = lazy(() =>
     default: m.NewPostPage,
   })),
 )
+const EditPostPage = lazy(() =>
+  import("@/features/posts/pages/EditPostPage").then((m) => ({
+    default: m.EditPostPage,
+  })),
+)
 const PostDetailsPage = lazy(() =>
   import("@/features/posts/pages/PostDetailsPage").then((m) => ({
     default: m.PostDetailsPage,
@@ -117,6 +122,7 @@ export function AppRoutes() {
               <Route path="/postagens" element={<PostsPage />} />
               <Route path="/postagens/:id" element={<PostDetailsPage />} />
               <Route path="/postagens/novo" element={<NewPostPage />} />
+              <Route path="/postagens/:id/editar" element={<EditPostPage />} />
               <Route path="/membros" element={<UsersPage />} />
               <Route path="/financas" element={<FinancesPage />} />
               <Route path="/formularios" element={<FormsPage />} />

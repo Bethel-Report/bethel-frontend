@@ -1,5 +1,6 @@
 import { Landmark, Megaphone, Newspaper, UsersRound } from "lucide-react"
-import { bethels, postsWithBethel } from "@/features/bethels/data"
+import { bethels } from "@/features/bethels/data"
+import { usePublications } from "@/features/posts/api/queries"
 import { users } from "@/features/users/data"
 import { Card } from "@/shared/components/card"
 import { PostSection } from "../components/ui/PostSection"
@@ -11,17 +12,22 @@ const summary = [
     value: users.filter((user) => user.status === "Ativo").length,
     icon: UsersRound,
   },
-  {
-    label: "Total de postagens",
-    value: postsWithBethel.length,
-    icon: Newspaper,
-  },
 ]
 
 export function HomePage() {
-  const announcements = postsWithBethel.filter(
-    ({ post }) => post.category === "Comunicado",
+  const posts = usePublications({ order: "DESC" }, 5)
+  const announcements = usePublications(
+    { type: "ANNOUNCEMENT", order: "DESC" },
+    5,
   )
+  const totals = [
+    ...summary,
+    {
+      label: "Total de postagens",
+      value: posts.data?.totalElements ?? "—",
+      icon: Newspaper,
+    },
+  ]
 
   return (
     <div className="w-full max-w-[1280px] space-y-7 md:space-y-8">
@@ -37,7 +43,7 @@ export function HomePage() {
         </p>
 
         <div className="mt-7 grid gap-4 sm:grid-cols-2 md:mt-8 lg:grid-cols-3">
-          {summary.map(({ label, value, icon: Icon }) => (
+          {totals.map(({ label, value, icon: Icon }) => (
             <Card
               key={label}
               className="flex min-h-[140px] flex-col justify-between rounded-lg border-border p-5 shadow-sm"
@@ -61,7 +67,7 @@ export function HomePage() {
         linkLabel="Ver todos os comunicados"
         to="/postagens?categoria=Comunicado"
         icon={Megaphone}
-        posts={announcements}
+        query={announcements}
       />
 
       <PostSection
@@ -71,7 +77,7 @@ export function HomePage() {
         linkLabel="Ver todas as postagens"
         to="/postagens"
         icon={Newspaper}
-        posts={postsWithBethel}
+        query={posts}
       />
     </div>
   )

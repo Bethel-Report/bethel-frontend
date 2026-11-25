@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { Plus, Search } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
-import { normalizeSearchText } from "@/lib/utils"
-import { bethelPosts, postsWithBethel } from "@/features/bethels/data"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useBethelDetails } from "@/features/bethels/api/queries"
+import { BethelPicker } from "@/features/bethels/components/BethelPicker"
 import { Button } from "@/shared/components/button"
-import { Input } from "@/shared/components/input"
 import {
   Select,
   SelectContent,
@@ -12,30 +12,60 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/components/select"
+import { Input } from "@/shared/components/input"
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value"
+import { EmptyState } from "@/shared/components/ui/EmptyState"
 import { PageIndicator } from "@/shared/components/ui/PageIndicator"
 import { Pagination } from "@/shared/components/ui/Pagination"
+import { publicationTypes, type PublicationFilters } from "../api/publications"
+import { usePublications } from "../api/queries"
 import { PostCard } from "../components/PostCard"
+import { PublicationQueryState } from "../components/PublicationQueryState"
+import { canManagePublications, publicationTypeLabels } from "../model"
 
 const pageSize = 6
-const categories = [...new Set(bethelPosts.map((post) => post.category))]
 
 export function PostsPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [query, setQuery] = useState("")
-  const [page, setPage] = useState(1)
-  const categoryParam = searchParams.get("categoria")
-  const category =
-    categoryParam && categories.includes(categoryParam) ? categoryParam : "all"
-  const search = normalizeSearchText(query.trim())
-  const filteredPosts = postsWithBethel.filter(
-    ({ post }) =>
-      (category === "all" || post.category === category) &&
-      (!search || normalizeSearchText(post.title).includes(search)),
+  const [search, setSearch] = useState("")
+  const { profile } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const permission = profile?.permission
+  const isGrandCouncil = permission?.role === "GRANDE_CONSELHO"
+  const ownBethelId = permission?.bethelId ?? null
+  const canManage = canManagePublications(permission)
+  const management = canManage && params.get("management") === "true"
+  const category = params.get("categoria")
+  const type = publicationTypes.find(
+    (item) => item === category || publicationTypeLabels[item] === category,
   )
-  const totalPages = Math.max(1, Math.ceil(filteredPosts.length / pageSize))
-  const currentPage = Math.min(page, totalPages)
-  const firstItem = (currentPage - 1) * pageSize
-  const visiblePosts = filteredPosts.slice(firstItem, firstItem + pageSize)
+  const id = Number(params.get("bethel"))
+  const bethelId =
+    Number.isSafeInteger(id) && id > 0 && (isGrandCouncil || id === ownBethelId)
+      ? id
+      : undefined
+  const title = useDebouncedValue(search.trim())
+  const filters: PublicationFilters = {
+    type,
+    bethelId,
+    management,
+    title: title || undefined,
+  }
+  const query = usePublications(filters, pageSize)
+  const posts = query.items
+  const bethels = useBethelDetails(
+    posts.flatMap(({ bethelId }) =>
+      bethelId !== null && (isGrandCouncil || bethelId === ownBethelId)
+        ? [bethelId]
+        : [],
+    ),
+  )
+
+  function updateFilter(name: string, value?: string) {
+    const next = new URLSearchParams(params)
+    if (value === undefined) next.delete(name)
+    else next.set(name, value)
+    setParams(next)
+  }
 
   return (
     <section aria-labelledby="posts-title" className="w-full max-w-[1280px]">
@@ -51,14 +81,15 @@ export function PostsPage() {
             Acompanhe as publicações e atividades dos bethéis em um só lugar.
           </p>
         </div>
-        <div className="flex w-full justify-end md:w-fit">
-          <Button asChild className="h-auto px-4 py-3 text-md">
-            <Link to="/postagens/novo">
-              <Plus aria-hidden="true" />
-              Criar postagem
-            </Link>
-          </Button>
-        </div>
+        {canManage && (
+          <div className="flex w-full justify-end md:w-fit">
+            <Button asChild className="h-auto px-4 py-3 text-md">
+              <Link to="/postagens/novo">
+                <Plus aria-hidden="true" /> Criar postagem
+              </Link>
+            </Button>
+          </div>
+        )}
       </div>
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3 md:mt-8">
@@ -68,68 +99,132 @@ export function PostsPage() {
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
-            aria-label="Buscar postagens por título, descrição ou Bethel"
+            aria-label="Buscar postagens por título"
             className="h-11 bg-card pl-9 shadow-none"
-            placeholder="Buscar postagem"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setPage(1)
-            }}
+            placeholder="Buscar por título"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        <Select
-          value={category}
-          onValueChange={(value) => {
-            setSearchParams(value === "all" ? {} : { categoria: value })
-            setPage(1)
-          }}
-        >
-          <SelectTrigger
-            aria-label="Filtrar postagens por categoria"
-            className="h-11 w-full bg-card shadow-none md:w-[190px]"
+        <div className="flex w-full flex-wrap gap-3 md:w-auto">
+          {isGrandCouncil && (
+            <Select
+              value={management ? "management" : "feed"}
+              onValueChange={(value) =>
+                updateFilter(
+                  "management",
+                  value === "management" ? "true" : undefined,
+                )
+              }
+            >
+              <SelectTrigger
+                aria-label="Modo de visualização"
+                className="h-11 w-full bg-card shadow-none md:w-auto"
+              >
+                <SelectValue className="text-md">
+                  <span className="text-muted-foreground">Visualização:</span>{" "}
+                  {management ? "Gerenciamento" : "Feed"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent className="border-0">
+                <SelectItem value="feed">Feed</SelectItem>
+                <SelectItem value="management">Gerenciamento</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+          {isGrandCouncil && (
+            <div className="w-full md:w-[190px]">
+              <BethelPicker
+                allowAll
+                value={bethelId?.toString() ?? "all"}
+                onChange={(value) =>
+                  updateFilter("bethel", value === "all" ? undefined : value)
+                }
+              />
+            </div>
+          )}
+          <Select
+            value={type ?? "all"}
+            onValueChange={(value) =>
+              updateFilter("categoria", value === "all" ? undefined : value)
+            }
           >
-            <SelectValue className="text-md">
-              <span className="text-muted-foreground">Categoria:</span>{" "}
-              {category === "all" ? "Todas" : category}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent className="border-0">
-            <SelectItem value="all">Todas</SelectItem>
-            {categories.map((item) => (
-              <SelectItem key={item} value={item}>
-                {item}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              aria-label="Filtrar postagens por categoria"
+              className="h-11 w-full bg-card shadow-none md:w-[190px]"
+            >
+              <SelectValue className="text-md">
+                <span className="text-muted-foreground">Categoria:</span>{" "}
+                {type ? publicationTypeLabels[type] : "Todas"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="border-0">
+              <SelectItem value="all">Todas</SelectItem>
+              {publicationTypes.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {publicationTypeLabels[item]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      {visiblePosts.length > 0 ? (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visiblePosts.map(({ post, bethel }) => (
-            <PostCard key={post.id} post={post} bethel={bethel} />
-          ))}
-        </div>
-      ) : (
-        <div className="mt-5 rounded-lg border border-border bg-card px-6 py-12 text-center text-md text-muted-foreground shadow-sm">
-          Nenhuma postagem encontrada.
+      <div className="mt-5">
+        {query.isPending || query.isError ? (
+          <PublicationQueryState
+            title="Não foi possível carregar as postagens"
+            {...query}
+          />
+        ) : posts.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                bethelName={
+                  post.bethelId === null
+                    ? undefined
+                    : bethels.get(post.bethelId)?.name
+                }
+                bethelCity={
+                  post.bethelId === null
+                    ? undefined
+                    : bethels.get(post.bethelId)?.city
+                }
+                management={management}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="Nenhuma postagem encontrada."
+            description={
+              type || bethelId || management
+                ? "Ajuste os filtros ou tente outra busca."
+                : title
+                  ? "Confira o título digitado ou busque por outro termo."
+                  : "As postagens disponíveis aparecerão aqui."
+            }
+          />
+        )}
+      </div>
+
+      {!query.isPending && !query.isError && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-md text-muted-foreground">
+          <PageIndicator
+            firstItem={query.firstItem}
+            lastItem={query.lastItem}
+            totalItems={query.totalItems}
+          />
+          <Pagination
+            ariaLabel="Paginação de postagens"
+            currentPage={query.currentPage}
+            totalPages={query.totalPages}
+            setPage={query.setPage}
+          />
         </div>
       )}
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-md text-muted-foreground">
-        <PageIndicator
-          firstItem={filteredPosts.length === 0 ? 0 : firstItem + 1}
-          lastItem={Math.min(firstItem + pageSize, filteredPosts.length)}
-          totalItems={filteredPosts.length}
-        />
-        <Pagination
-          ariaLabel="Paginação de postagens"
-          currentPage={currentPage}
-          totalPages={totalPages}
-          setPage={setPage}
-        />
-      </div>
     </section>
   )
 }

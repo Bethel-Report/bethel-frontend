@@ -47,6 +47,11 @@ const pageRoutes = [
   },
   { path: "/postagens/novo", title: "Criar postagem", navPath: "/postagens" },
   {
+    path: "/postagens/:id/editar",
+    title: "Editar postagem",
+    navPath: "/postagens",
+  },
+  {
     path: "/postagens/:id",
     title: "Detalhes da postagem",
     navPath: "/postagens",

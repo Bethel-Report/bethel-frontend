@@ -40,11 +40,15 @@ export function useBethel(id: number) {
   return useQuery(bethelQuery(id))
 }
 
-export function useBethelNames(ids: number[]) {
+export function useBethelDetails(ids: number[]) {
   const uniqueIds = [...new Set(ids)]
   const results = useQueries({ queries: uniqueIds.map(bethelQuery) })
+  return new Map(results.flatMap(({ data }) => (data ? [[data.id, data]] : [])))
+}
+
+export function useBethelNames(ids: number[]) {
   return new Map(
-    results.flatMap(({ data }) => (data ? [[data.id, data.name]] : [])),
+    [...useBethelDetails(ids)].map(([id, bethel]) => [id, bethel.name]),
   )
 }
 
