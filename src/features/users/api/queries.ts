@@ -3,6 +3,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth"
 import { ApiError } from "@/shared/api/client"
 import { usePaginatedList } from "@/shared/hooks/use-paginated-list"
 import {
+  createPermission,
   deletePermission,
   getUser,
   getUserPermission,
@@ -70,12 +71,14 @@ export function useInviteUser() {
   return useMutation({ mutationFn: inviteUser })
 }
 
-export function useSavePermission(userId: number, permissionId: number) {
+export function useSavePermission(userId: number, permissionId?: number) {
   const syncPermission = useSyncPermission(userId)
 
   return useMutation({
     mutationFn: (input: PermissionInput) =>
-      updatePermission(permissionId, input),
+      permissionId === undefined
+        ? createPermission(userId, input)
+        : updatePermission(permissionId, input),
     onSuccess: syncPermission,
   })
 }

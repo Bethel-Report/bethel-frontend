@@ -60,6 +60,13 @@ export async function getUserPermission(id: number, signal?: AbortSignal) {
   }
 }
 
+export function createPermission(userId: number, input: PermissionInput) {
+  return apiRequest<UserPermission>(permissionsPath, {
+    method: "POST",
+    body: JSON.stringify({ ...input, userId }),
+  })
+}
+
 export function updatePermission(id: number, input: PermissionInput) {
   return apiRequest<UserPermission>(`${permissionsPath}/${id}`, {
     method: "PUT",

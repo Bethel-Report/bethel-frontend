@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trash } from "lucide-react"
+import { Pencil, Plus, Trash } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { useAuth } from "@/features/auth/hooks/useAuth"
@@ -7,6 +7,14 @@ import { roleNames } from "@/features/auth/permissions"
 import { useBethel } from "@/features/bethels/api/queries"
 import { ApiError } from "@/shared/api/client"
 import { Button } from "@/shared/components/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/components/dialog"
 import { Skeleton } from "@/shared/components/skeleton"
 import { ConfirmationDialog } from "@/shared/components/ui/ConfirmationDialog"
 import { ErrorState } from "@/shared/components/ui/ErrorState"
@@ -122,21 +130,67 @@ export function RemoveUserPermission({
   )
 }
 
-export function PermissionForm({
+export function ManageUserPermission({
+  userId,
   permission,
+}: {
+  userId: number
+  permission: UserPermission | null
+}) {
+  const [open, setOpen] = useState(false)
+  const save = useSavePermission(userId, permission?.id)
+  const label = permission ? "Editar permissão" : "Criar permissão"
+  const Icon = permission ? Pencil : Plus
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (save.isPending) return
+        save.reset()
+        setOpen(nextOpen)
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="h-11 px-5">
+          <Icon aria-hidden="true" className="size-5" />
+          {label}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>
+            Defina o perfil de acesso e o Bethel vinculado ao usuário.
+          </DialogDescription>
+        </DialogHeader>
+        <PermissionForm
+          permission={permission}
+          save={save}
+          onClose={() => setOpen(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PermissionForm({
+  permission,
+  save,
   onClose,
 }: {
-  permission: UserPermission
+  permission: UserPermission | null
+  save: ReturnType<typeof useSavePermission>
   onClose: () => void
 }) {
   const { profile } = useAuth()
   const isGrandCouncil = profile?.permission?.role === "GRANDE_CONSELHO"
-  const save = useSavePermission(permission.userId, permission.id)
+  const fixedBethelId = profile?.permission?.bethelId
   const form = useForm({
     resolver: zodResolver(permissionSchema),
     defaultValues: {
-      role: permission.role,
-      bethelId: permission.bethelId?.toString() ?? "",
+      role: permission?.role ?? "MEMBRO_ATIVO",
+      bethelId: (permission?.bethelId ?? fixedBethelId)?.toString() ?? "",
     },
   })
 
@@ -193,7 +247,7 @@ export function PermissionForm({
           ) : (
             <div className="flex min-h-11 items-center rounded-md border border-input bg-muted px-3 text-md text-muted-foreground">
               {hasBethel
-                ? (profile?.permission?.bethelName ?? permission.bethelId)
+                ? (profile?.permission?.bethelName ?? fixedBethelId)
                 : "Sem Bethel vinculado"}
             </div>
           )}

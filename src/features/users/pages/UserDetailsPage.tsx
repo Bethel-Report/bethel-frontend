@@ -1,16 +1,14 @@
-import { Camera, Landmark, Pencil, UserRound } from "lucide-react"
+import { Pencil } from "lucide-react"
 import { Link, useParams } from "react-router"
 import { ApiError } from "@/shared/api/client"
 import { Button } from "@/shared/components/button"
-import { Card, CardContent } from "@/shared/components/card"
-import { Separator } from "@/shared/components/separator"
 import { Skeleton } from "@/shared/components/skeleton"
 import { Back } from "@/shared/components/ui/Back"
-import { StatusBadge } from "@/shared/components/ui/StatusBadge"
 import { useUser, useUserPermission } from "../api/queries"
 import type { User } from "../api/users"
-import { UserAvatar } from "../components/UserAvatar"
+import { UserDetailsLayout } from "../components/UserDetailsLayout"
 import {
+  ManageUserPermission,
   RemoveUserPermission,
   UserPermissionPanel,
 } from "../components/UserPermissionPanel"
@@ -66,64 +64,19 @@ function UserDetails({ user }: { user: User }) {
   const permission = useUserPermission(user.id)
 
   return (
-    <div className="flex flex-col lg:flex-row items-start gap-4">
-      <Card className="w-full lg:w-fit flex flex-1 flex-col overflow-hidden rounded-lg border-border shadow-sm p-0">
-        <CardContent className="w-full flex flex-col gap-4 p-4 sm:p-6">
-          <section
-            aria-labelledby="personal-data-title"
-            className="w-full space-y-4"
-          >
-            <div className="flex items-center gap-2">
-              <UserRound aria-hidden="true" className="size-5 text-primary" />
-              <h2
-                id="personal-data-title"
-                className="font-display text-lg font-bold"
-              >
-                Dados pessoais
-              </h2>
-            </div>
-            <dl className="space-y-4">
-              <div>
-                <dt className="text-md text-muted-foreground">Nome completo</dt>
-                <dd className="text-lg font-medium">{user.name}</dd>
-              </div>
-              <div>
-                <dt className="text-md text-muted-foreground">E-mail</dt>
-                <dd className="break-all text-lg font-medium">{user.email}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <Separator />
-
-          <section
-            aria-labelledby="membership-title"
-            className="w-full space-y-4"
-          >
-            <div className="flex items-center gap-2">
-              <Landmark aria-hidden="true" className="size-5 text-primary" />
-              <h2
-                id="membership-title"
-                className="font-display text-lg font-bold"
-              >
-                Vínculo no sistema
-              </h2>
-            </div>
-            <dl className="space-y-4">
-              <UserPermissionPanel query={permission} />
-              <div>
-                <dt className="text-md text-muted-foreground">Situação</dt>
-                <dd>
-                  <StatusBadge status={user.active ? "Ativo" : "Inativo"} />
-                </dd>
-              </div>
-            </dl>
-          </section>
-        </CardContent>
-        <Separator />
-        <div className="flex flex-wrap justify-end gap-2 sm:gap-4 p-4 sm:p-6 flex-col-reverse sm:flex-row">
+    <UserDetailsLayout
+      user={user}
+      membership={<UserPermissionPanel query={permission} />}
+      actions={
+        <>
           {permission.data && (
             <RemoveUserPermission permission={permission.data} />
+          )}
+          {permission.isSuccess && (permission.data || user.active) && (
+            <ManageUserPermission
+              userId={user.id}
+              permission={permission.data}
+            />
           )}
           <Button asChild className="h-11 px-5">
             <Link
@@ -134,20 +87,8 @@ function UserDetails({ user }: { user: User }) {
               Editar membro
             </Link>
           </Button>
-        </div>
-      </Card>
-
-      <Card className="w-full lg:w-fit flex flex-col gap-4 overflow-hidden rounded-lg border-border shadow-sm p-4 sm:p-6">
-        <div className="flex items-center gap-2">
-          <Camera aria-hidden="true" className="size-5 text-primary" />
-          <h2 className="font-display text-lg font-bold">Imagem de perfil</h2>
-        </div>
-        <UserAvatar
-          name={user.name}
-          className="m-auto aspect-square size-[300px] max-w-full"
-          fallbackClassName="text-[120px]"
-        />
-      </Card>
-    </div>
+        </>
+      }
+    />
   )
 }

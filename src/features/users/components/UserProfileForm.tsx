@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react"
+import { LockKeyhole, Pencil } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { Button } from "@/shared/components/button"
@@ -23,10 +23,12 @@ export function UserProfileForm({
   user,
   onSaved,
   onCancel,
+  isOwnProfile = false,
 }: {
   user: User
   onSaved: () => void
   onCancel: () => void
+  isOwnProfile?: boolean
 }) {
   const save = useSaveUser(user.id)
   const form = useForm({
@@ -39,7 +41,7 @@ export function UserProfileForm({
       <form
         noValidate
         onSubmit={form.handleSubmit((values) => {
-          save.mutate(values, { onSuccess: onSaved })
+          save.mutate({ ...values, email: user.email }, { onSuccess: onSaved })
         })}
       >
         <Card className="w-full rounded-lg border-border shadow-sm">
@@ -53,10 +55,12 @@ export function UserProfileForm({
                   id="edit-user-title"
                   className="font-display text-lg font-bold leading-tight tracking-[-0.02em]"
                 >
-                  Editar membro
+                  {isOwnProfile ? "Editar perfil" : "Editar membro"}
                 </h1>
                 <p className="text-md text-muted-foreground">
-                  Atualize os dados cadastrais de {user.name}.
+                  {isOwnProfile
+                    ? "Atualize seus dados cadastrais."
+                    : `Atualize os dados cadastrais de ${user.name}.`}
                 </p>
               </div>
             </div>
@@ -78,17 +82,32 @@ export function UserProfileForm({
                         name === "address" ? "sm:col-span-2" : undefined
                       }
                     >
-                      <FormLabel className="text-md">
-                        {label}{" "}
-                        <span aria-hidden="true" className="text-destructive">
-                          *
-                        </span>
+                      <FormLabel className="flex flex-wrap items-center gap-x-2 text-md">
+                        {label}
+                        {name === "email" ? (
+                          <span
+                            aria-hidden="true"
+                            className="inline-flex items-center gap-1 text-sm font-normal text-muted-foreground"
+                          >
+                            <LockKeyhole className="size-3.5" />
+                            Somente leitura
+                          </span>
+                        ) : (
+                          <span aria-hidden="true" className="text-destructive">
+                            *
+                          </span>
+                        )}
                       </FormLabel>
                       <FormControl>
                         <Input
                           type={type}
-                          className="h-11 bg-card shadow-none"
-                          required
+                          className={
+                            name === "email"
+                              ? "h-11 bg-muted text-muted-foreground shadow-none"
+                              : "h-11 bg-card shadow-none"
+                          }
+                          readOnly={name === "email"}
+                          required={name !== "email"}
                           {...field}
                         />
                       </FormControl>

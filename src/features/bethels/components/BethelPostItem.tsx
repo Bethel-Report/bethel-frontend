@@ -14,9 +14,14 @@ import {
 type BethelPostItemProps = {
   post: Publication
   bethel?: Bethel
+  management?: boolean
 }
 
-export function BethelPostItem({ post, bethel }: BethelPostItemProps) {
+export function BethelPostItem({
+  post,
+  bethel,
+  management,
+}: BethelPostItemProps) {
   const date = post.activityDate ?? post.createdAt
   return (
     <li className="py-4 sm:py-6">
@@ -35,7 +40,7 @@ export function BethelPostItem({ post, bethel }: BethelPostItemProps) {
           </div>
           <h3 className="mt-2 font-display text-lg font-bold leading-snug">
             <Link
-              to={publicationUrl(post.id)}
+              to={publicationUrl(post.id, management)}
               className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {post.title}

@@ -2,11 +2,9 @@ import { useLocation, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { ApiError } from "@/shared/api/client"
 import { Back } from "@/shared/components/ui/Back"
-import { Card, CardContent, CardHeader } from "@/shared/components/card"
 import { Skeleton } from "@/shared/components/skeleton"
-import { useUser, useUserPermission } from "../api/queries"
+import { useUser } from "../api/queries"
 import type { User } from "../api/users"
-import { PermissionForm } from "../components/UserPermissionPanel"
 import { UserProfileForm } from "../components/UserProfileForm"
 import { ErrorState } from "@/shared/components/ui/ErrorState"
 import { EmptyState } from "@/shared/components/ui/EmptyState"
@@ -22,10 +20,11 @@ export function EditUserPage() {
   const notFound =
     !Number.isSafeInteger(userId) || userId <= 0 || status === 404
 
+  const fromProfile = state?.fromProfile === true
   const detailsPath = `/membros/${userId}`
 
   function goBack() {
-    if (state?.fromUserDetails === detailsPath) {
+    if (fromProfile || state?.fromUserDetails === detailsPath) {
       navigate(-1)
       return
     }
@@ -59,40 +58,37 @@ export function EditUserPage() {
           isRetrying={query.isFetching}
         />
       ) : query.isPending ? (
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-96 w-full" />
-          <Skeleton className="h-70 w-full" />
-        </div>
+        <Skeleton className="h-96 w-full" />
       ) : (
-        <EditUser key={query.data.id} user={query.data} onClose={goBack} />
+        <EditUser
+          key={query.data.id}
+          user={query.data}
+          onClose={goBack}
+          fromProfile={fromProfile}
+        />
       )}
     </section>
   )
 }
 
-function EditUser({ user, onClose }: { user: User; onClose: () => void }) {
-  const permission = useUserPermission(user.id)
-
+function EditUser({
+  user,
+  onClose,
+  fromProfile,
+}: {
+  user: User
+  onClose: () => void
+  fromProfile: boolean
+}) {
   return (
-    <div className="space-y-4">
-      <UserProfileForm
-        user={user}
-        onCancel={onClose}
-        onSaved={() => {
-          toast.success("Cadastro atualizado.")
-          onClose()
-        }}
-      />
-      {permission.data && (
-        <Card className="w-full rounded-lg border-border shadow-sm">
-          <CardHeader className="p-4 sm:p-6">
-            <h2 className="font-display text-lg font-bold">Editar permissão</h2>
-          </CardHeader>
-          <CardContent className="p-4 sm:p-6">
-            <PermissionForm permission={permission.data} onClose={onClose} />
-          </CardContent>
-        </Card>
-      )}
-    </div>
+    <UserProfileForm
+      user={user}
+      isOwnProfile={fromProfile}
+      onCancel={onClose}
+      onSaved={() => {
+        toast.success("Cadastro atualizado.")
+        onClose()
+      }}
+    />
   )
 }

@@ -1,10 +1,12 @@
-import { Landmark, MapPin, Pencil } from "lucide-react"
+import { Landmark, MapPin, Newspaper, Pencil } from "lucide-react"
 import { Link, useParams } from "react-router"
 import { useAuth } from "@/features/auth/hooks/useAuth"
+import { usePublications } from "@/features/posts/api/queries"
 import { Button } from "@/shared/components/button"
 import { Card, CardContent, CardHeader } from "@/shared/components/card"
 import { Separator } from "@/shared/components/separator"
 import { Back } from "@/shared/components/ui/Back"
+import { PostSection } from "@/shared/components/ui/PostSection"
 import { StatusBadge } from "@/shared/components/ui/StatusBadge"
 import { useBethel } from "../api/queries"
 import { BethelStatusAction } from "../components/BethelStatusAction"
@@ -99,6 +101,30 @@ export function BethelDetailsPage() {
           )}
         </Card>
       </section>
+      <BethelPublications bethelId={bethel.id} management={canEdit} />
     </div>
+  )
+}
+
+function BethelPublications({
+  bethelId,
+  management,
+}: {
+  bethelId: number
+  management: boolean
+}) {
+  const query = usePublications({ bethelId, management, order: "DESC" }, 5)
+
+  return (
+    <PostSection
+      title="Postagens do Bethel"
+      description="Publicações estaduais, locais e destinadas a este Bethel."
+      emptyMessage="Nenhuma postagem disponível para este Bethel"
+      linkLabel="Ver todas as postagens do Bethel"
+      to={`/postagens?bethel=${bethelId}${management ? "&management=true" : ""}`}
+      icon={Newspaper}
+      query={query}
+      management={management}
+    />
   )
 }

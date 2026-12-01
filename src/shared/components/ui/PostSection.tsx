@@ -17,6 +17,7 @@ type PostSectionProps = {
   to: string
   icon: LucideIcon
   query: ReturnType<typeof usePublications>
+  management?: boolean
 }
 
 export function PostSection({
@@ -27,6 +28,7 @@ export function PostSection({
   to,
   icon: Icon,
   query,
+  management,
 }: PostSectionProps) {
   const { profile } = useAuth()
   const permission = profile?.permission
@@ -61,6 +63,7 @@ export function PostSection({
               <BethelPostItem
                 key={post.id}
                 post={post}
+                management={management}
                 bethel={
                   post.bethelId === null
                     ? undefined
@@ -77,9 +80,6 @@ export function PostSection({
             />
             <p className="mt-3 font-display text-lg font-semibold">
               {emptyMessage}
-            </p>
-            <p className="mt-1 text-md text-muted-foreground">
-              Ainda não há publicações cadastradas nesta categoria.
             </p>
           </div>
         )}
