@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { Eye } from "lucide-react"
 import { Button } from "@/shared/components/button"
 import { useMarkNotificationAsRead } from "../api/queries"
 
@@ -13,26 +13,30 @@ export function MarkNotificationAsRead({
 
   if (userNotificationId == null) {
     return (
-      <p className="text-xs text-muted-foreground">
+      <p className="max-w-32 text-right text-sm text-muted-foreground">
         Marcação indisponível para esta notificação.
       </p>
     )
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 pt-2">
+    <div className="flex shrink-0 flex-col items-end gap-2">
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="icon"
+        aria-label={mark.isPending ? "Marcando como lida" : "Marcar como lida"}
+        title="Marcar como lida"
         disabled={mark.isPending}
         onClick={() => mark.mutate(userNotificationId)}
       >
-        <Check aria-hidden="true" />
-        {mark.isPending ? "Marcando…" : "Marcar como visualizada"}
+        <Eye aria-hidden="true" />
       </Button>
       {mark.isError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p
+          role="alert"
+          className="max-w-32 break-words text-right text-md text-destructive"
+        >
           {mark.error.message}
         </p>
       )}

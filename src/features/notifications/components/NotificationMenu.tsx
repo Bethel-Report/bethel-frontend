@@ -7,13 +7,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/shared/components/popover"
-import { useNotifications, useUnreadNotificationCount } from "../api/queries"
+import {
+  useMarkNotificationAsRead,
+  useNotifications,
+  useUnreadNotificationCount,
+} from "../api/queries"
 import { NotificationList } from "./NotificationList"
 
 export function NotificationMenu({ userId }: { userId: number }) {
   const [open, setOpen] = useState(false)
   const count = useUnreadNotificationCount(userId).data ?? 0
   const notifications = useNotifications(userId, 10, open)
+  const mark = useMarkNotificationAsRead(userId)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -42,7 +47,7 @@ export function NotificationMenu({ userId }: { userId: number }) {
         align="end"
         sideOffset={10}
         aria-labelledby="notification-menu-title"
-        className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden p-0"
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden border-none p-0"
       >
         <h2
           id="notification-menu-title"
@@ -75,7 +80,16 @@ export function NotificationMenu({ userId }: { userId: number }) {
               Você ainda não recebeu notificações.
             </p>
           ) : (
-            <NotificationList items={notifications.items} compact />
+            <NotificationList
+              items={notifications.items}
+              compact
+              onMarkAsRead={mark.isPending ? undefined : mark.mutate}
+            />
+          )}
+          {mark.isError && (
+            <p role="alert" className="px-4 py-2 text-sm text-destructive">
+              {mark.error.message}
+            </p>
           )}
         </div>
         <div className="border-t border-border p-2">

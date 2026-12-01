@@ -9,7 +9,7 @@ import { NotificationList } from "../components/NotificationList"
 
 export function NotificationsPage() {
   const { profile } = useAuth()
-  const notifications = useNotifications(profile?.id, 20)
+  const notifications = useNotifications(profile?.id, 10)
 
   return (
     <section
@@ -23,50 +23,45 @@ export function NotificationsPage() {
         Notificações
       </h1>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        {notifications.isPending ? (
-          <div className="space-y-4 p-4 sm:p-6" role="status">
-            <span className="sr-only">Carregando notificações…</span>
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : notifications.isError ? (
-          <ErrorState
-            title="Não foi possível carregar as notificações."
-            description={notifications.error?.message ?? "Tente novamente."}
-            isRetrying={notifications.isFetching}
-            onRetry={() => void notifications.refetch()}
-          />
-        ) : notifications.totalItems === 0 ? (
-          <EmptyState
-            title="Nenhuma notificação"
-            description="As notificações que você receber aparecerão aqui."
-          />
-        ) : (
-          <>
-            <NotificationList
-              items={notifications.items}
-              userId={profile?.id}
+      {notifications.isPending ? (
+        <div className="flex flex-col gap-4" role="status">
+          <span className="sr-only">Carregando notificações…</span>
+          <Skeleton className="h-36 rounded-lg" />
+          <Skeleton className="h-36 rounded-lg" />
+          <Skeleton className="h-36 rounded-lg" />
+        </div>
+      ) : notifications.isError ? (
+        <ErrorState
+          title="Não foi possível carregar as notificações."
+          description={notifications.error?.message ?? "Tente novamente."}
+          isRetrying={notifications.isFetching}
+          onRetry={() => void notifications.refetch()}
+        />
+      ) : notifications.totalItems === 0 ? (
+        <EmptyState
+          title="Nenhuma notificação"
+          description="As notificações que você receber aparecerão aqui."
+        />
+      ) : (
+        <>
+          <NotificationList items={notifications.items} userId={profile?.id} />
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-md text-muted-foreground">
+            <PageIndicator
+              firstItem={notifications.firstItem}
+              lastItem={notifications.lastItem}
+              totalItems={notifications.totalItems}
             />
-            <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 border-t border-border px-5 text-md text-muted-foreground">
-              <PageIndicator
-                firstItem={notifications.firstItem}
-                lastItem={notifications.lastItem}
-                totalItems={notifications.totalItems}
+            {notifications.totalPages > 1 && (
+              <Pagination
+                ariaLabel="Paginação de notificações"
+                currentPage={notifications.currentPage}
+                totalPages={notifications.totalPages}
+                setPage={notifications.setPage}
               />
-              {notifications.totalPages > 1 && (
-                <Pagination
-                  ariaLabel="Paginação de notificações"
-                  currentPage={notifications.currentPage}
-                  totalPages={notifications.totalPages}
-                  setPage={notifications.setPage}
-                />
-              )}
-            </div>
-          </>
-        )}
-      </div>
+            )}
+          </div>
+        </>
+      )}
     </section>
   )
 }

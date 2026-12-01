@@ -38,11 +38,11 @@ export function FormActions({ form }: { form: FormDetails }) {
 
   return (
     <div className="space-y-3 p-4 sm:p-6">
-      <div className="flex flex-wrap justify-end gap-2 sm:gap-4">
+      <div className="flex flex-col-reverse flex-wrap justify-end gap-2 sm:flex-row sm:gap-4">
         {isDraft && (
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="h-11 px-5">
             <Link to={`/formularios/${form.id}/estrutura`}>
-              <Pencil aria-hidden="true" /> Editar formulário
+              <Pencil aria-hidden="true" className="size-5" /> Editar formulário
             </Link>
           </Button>
         )}
@@ -96,8 +96,8 @@ function ChangeStatusDialog({
   return (
     <ConfirmationDialog
       trigger={
-        <Button disabled={disabled}>
-          <Icon aria-hidden="true" /> {label}
+        <Button type="button" className="h-11 px-5" disabled={disabled}>
+          <Icon aria-hidden="true" className="size-5" /> {label}
         </Button>
       }
       open={open}
@@ -157,8 +157,8 @@ function CloneFormDialog({ form }: { form: FormDetails }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline">
-          <Copy aria-hidden="true" /> Clonar formulário
+        <Button type="button" variant="outline" className="h-11 px-5">
+          <Copy aria-hidden="true" className="size-5" /> Clonar formulário
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
