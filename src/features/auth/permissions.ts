@@ -12,6 +12,7 @@ export const pagesByRole: Record<Role, readonly string[]> = {
   GRANDE_CONSELHO: [
     "/",
     "/perfil",
+    "/notificacoes",
     "/betheis",
     "/betheis/novo",
     "/betheis/:id",
@@ -31,6 +32,7 @@ export const pagesByRole: Record<Role, readonly string[]> = {
   ],
   CONSELHO_DE_BETHEL: [
     "/perfil",
+    "/notificacoes",
     "/betheis/:id",
     "/postagens",
     "/postagens/novo",
@@ -42,9 +44,16 @@ export const pagesByRole: Record<Role, readonly string[]> = {
     "/membros/:id/editar",
     "/financas",
   ],
-  MEMBRO_ATIVO: ["/perfil", "/postagens", "/postagens/:id", "/betheis/:id"],
+  MEMBRO_ATIVO: [
+    "/perfil",
+    "/notificacoes",
+    "/postagens",
+    "/postagens/:id",
+    "/betheis/:id",
+  ],
   MEMBRO_DE_MAIORIDADE: [
     "/perfil",
+    "/notificacoes",
     "/postagens",
     "/postagens/:id",
     "/betheis/:id",

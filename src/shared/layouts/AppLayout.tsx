@@ -1,6 +1,7 @@
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { canAccess, roleNames } from "@/features/auth/permissions"
 import {
+  Bell,
   LayoutDashboard,
   Landmark,
   Users,
@@ -20,6 +21,7 @@ const navItems = [
   { to: "/betheis", label: "Bethéis", icon: Landmark, group: "" },
   { to: "/membros", label: "Usuários e membros", icon: Users, group: "" },
   { to: "/postagens", label: "Postagens", icon: Newspaper, group: "" },
+  { to: "/notificacoes", label: "Notificações", icon: Bell, group: "" },
   {
     to: "/formularios",
     label: "Formulários",
@@ -57,6 +59,7 @@ const pageRoutes = [
     navPath: "/postagens",
   },
   { path: "/perfil", title: "Meu perfil" },
+  { path: "/notificacoes", title: "Notificações", navPath: "/notificacoes" },
   { path: "/consolidado", title: "Relatório consolidado" },
 ]
 

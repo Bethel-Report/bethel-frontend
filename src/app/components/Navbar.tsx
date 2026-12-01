@@ -57,7 +57,13 @@ function NavbarContent({
   for (const item of navItems) {
     if (
       (isMember &&
-        !["/", "/postagens", "/eleicoes", "/materiais"].includes(item.to) &&
+        ![
+          "/",
+          "/postagens",
+          "/notificacoes",
+          "/eleicoes",
+          "/materiais",
+        ].includes(item.to) &&
         !item.to.startsWith("/betheis/")) ||
       (profile !== "Grande Conselho" && item.to === "/formularios")
     ) {

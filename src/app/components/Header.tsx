@@ -1,3 +1,4 @@
+import { NotificationMenu } from "@/features/notifications/components/NotificationMenu"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { Button } from "@/shared/components/button"
 import { useSidebar } from "@/shared/components/sidebar"
@@ -49,6 +50,9 @@ export function Header({ current }: HeaderProps) {
         </Breadcrumb>
       </div>
       <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+        {profile?.permission && (
+          <NotificationMenu key={profile.id} userId={profile.id} />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger className="hover:bg-transparent" asChild>
             <Button variant="ghost" size="icon" aria-label="Menu do usuário">

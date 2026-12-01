@@ -96,6 +96,11 @@ const UserDetailsPage = lazy(() =>
     default: m.UserDetailsPage,
   })),
 )
+const NotificationsPage = lazy(() =>
+  import("@/features/notifications/pages/NotificationsPage").then((m) => ({
+    default: m.NotificationsPage,
+  })),
+)
 const ProfilePage = lazy(() =>
   import("@/features/users/pages/ProfilePage").then((m) => ({
     default: m.ProfilePage,
@@ -120,6 +125,7 @@ export function AppRoutes() {
             <Route element={<AppLayout />}>
               <Route index path="/" element={<HomePage />} />
               <Route path="/perfil" element={<ProfilePage />} />
+              <Route path="/notificacoes" element={<NotificationsPage />} />
 
               <Route path="/betheis" element={<BethelsPage />} />
               <Route path="/betheis/:id/editar" element={<EditBethelPage />} />

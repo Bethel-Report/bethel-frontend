@@ -14,6 +14,7 @@ type PaginatedListOptions = {
   filters?: Record<string, string | number | boolean | undefined>
   pageSize: number
   enabled?: boolean
+  queryScope?: number
 }
 
 export function usePaginatedList<
@@ -21,15 +22,21 @@ export function usePaginatedList<
   TPage extends PageResponse<T> = PageResponse<T>,
 >(
   endpoint: string,
-  { filters, pageSize, enabled = true }: PaginatedListOptions,
+  { filters, pageSize, enabled = true, queryScope }: PaginatedListOptions,
 ) {
-  const scope = hashKey([endpoint, filters, pageSize])
+  const scope = hashKey([endpoint, filters, pageSize, queryScope])
   const [pagination, setPagination] = useState({ scope, page: 1 })
   const page = pagination.scope === scope ? pagination.page : 1
 
   const query = useQuery({
     enabled,
-    queryKey: [endpoint, filters, pageSize, page],
+    queryKey: [
+      endpoint,
+      filters,
+      pageSize,
+      page,
+      ...(queryScope === undefined ? [] : [queryScope]),
+    ],
     queryFn: ({ signal }) => {
       const [path, search] = endpoint.split("?", 2)
       const params = new URLSearchParams(search)
