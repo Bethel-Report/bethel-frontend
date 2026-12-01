@@ -27,7 +27,9 @@ export const pagesByRole: Record<Role, readonly string[]> = {
     "/membros/:id/editar",
     "/financas",
     "/formularios",
+    "/formularios/novo",
     "/formularios/:id",
+    "/formularios/:id/respostas/:reportId",
     "/formularios/:id/estrutura",
   ],
   CONSELHO_DE_BETHEL: [
@@ -43,6 +45,8 @@ export const pagesByRole: Record<Role, readonly string[]> = {
     "/membros/:id",
     "/membros/:id/editar",
     "/financas",
+    "/formularios",
+    "/formularios/:id/responder",
   ],
   MEMBRO_ATIVO: [
     "/perfil",

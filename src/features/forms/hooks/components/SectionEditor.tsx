@@ -10,10 +10,9 @@ import {
 import { Input } from "@/shared/components/input"
 import { Label } from "@/shared/components/label"
 import { Separator } from "@/shared/components/separator"
-import { Textarea } from "@/shared/components/textarea"
 import { FieldEditor } from "./FieldEditor"
 import { ItemActions } from "./ItemActions"
-import { fieldTypes, type Section } from "../model"
+import { apiFieldTypes, type Section } from "../model"
 import type { FormStructureActions } from "../useFormStructure"
 
 type SectionEditorProps = {
@@ -47,7 +46,7 @@ export function SectionEditor({
         </div>
         <div className="space-y-2">
           <Label htmlFor={`section-name-${section.id}`} className="text-md">
-            Nome da seção <span className="text-destructive">*</span>
+            Nome da seção
           </Label>
           <Input
             id={`section-name-${section.id}`}
@@ -57,26 +56,7 @@ export function SectionEditor({
             }
             placeholder="Digite o nome da seção"
             className="h-11 bg-card shadow-none"
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label
-            htmlFor={`section-description-${section.id}`}
-            className="text-md"
-          >
-            Descrição
-          </Label>
-          <Textarea
-            id={`section-description-${section.id}`}
-            value={section.description}
-            onChange={(event) =>
-              actions.updateSection(section.id, {
-                description: event.target.value,
-              })
-            }
-            placeholder="Descreva esta seção"
-            className="min-h-24 bg-card shadow-none"
+            maxLength={200}
           />
         </div>
 
@@ -101,7 +81,7 @@ export function SectionEditor({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="min-w-52">
-            {fieldTypes.map(({ value, label }) => (
+            {apiFieldTypes.map(({ value, label }) => (
               <DropdownMenuItem
                 key={value}
                 onSelect={() => actions.addField(section.id, value)}

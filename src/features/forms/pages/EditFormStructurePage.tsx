@@ -1,90 +1,45 @@
-import type { FormEvent } from "react"
-import { Plus } from "lucide-react"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import { Button } from "@/shared/components/button"
-import { Back } from "@/shared/components/ui/Back"
-import { SectionEditor } from "../hooks/components/SectionEditor"
-import { useFormStructure } from "../hooks/useFormStructure"
-import { forms } from "../data"
+import { ErrorState } from "@/shared/components/ui/ErrorState"
+import { useFormDetails } from "../api/queries"
+import { FormEditor } from "../components/FormEditor"
+import { parseFormId } from "../form-model"
 
 export function EditFormStructurePage() {
-  const navigate = useNavigate()
-  const { id } = useParams<{ id: string }>()
-  const form = forms.find((item) => String(item.id) === id)
-  const { sections, save, ...actions } = useFormStructure(id ?? "")
+  const id = parseFormId(useParams().id)
+  const form = useFormDetails(id)
 
-  function saveStructure(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    save()
-    navigate(`/formularios/${id}`)
-  }
-
-  if (!form || !id) {
+  if (id === undefined) {
     return (
-      <section className="w-full max-w-[1280px]">
-        <Back />
-        <h1 className="font-display text-[20px] font-bold">
-          Formulário não encontrado
-        </h1>
-        <p className="mt-1.5 text-lg text-muted-foreground">
-          Não encontramos um formulário com este identificador.
-        </p>
-        <Button asChild variant="outline" className="mt-5 h-11 px-5">
-          <Link to="/formularios">Voltar para formulários</Link>
-        </Button>
-      </section>
+      <ErrorState
+        title="Formulário não encontrado"
+        description="Verifique o endereço informado."
+      />
     )
   }
-
-  return (
-    <section
-      aria-labelledby="edit-form-structure-title"
-      className="w-full max-w-[1280px]"
-    >
-      <Back />
-      <div>
-        <h1
-          id="edit-form-structure-title"
-          className="font-display text-[20px] font-bold leading-tight tracking-[-0.02em]"
-        >
-          Editar estrutura
-        </h1>
-        <p className="mt-1.5 text-lg text-muted-foreground">
-          Organize as seções e perguntas de {form.title}.
-        </p>
+  if (form.isPending) return <p role="status">Carregando formulário…</p>
+  if (form.isError) {
+    return (
+      <ErrorState
+        title="Erro ao carregar formulário"
+        description={form.error.message}
+        onRetry={() => void form.refetch()}
+        isRetrying={form.isFetching}
+      />
+    )
+  }
+  if (form.data.status !== "DRAFT") {
+    return (
+      <div className="space-y-4">
+        <ErrorState
+          title="Formulário bloqueado para edição"
+          description="Somente rascunhos podem ser editados."
+        />
+        <Button asChild variant="outline">
+          <Link to={`/formularios/${id}`}>Voltar ao formulário</Link>
+        </Button>
       </div>
-
-      <form onSubmit={saveStructure} className="mt-7 space-y-5 sm:mt-8">
-        {sections.map((section, sectionIndex) => (
-          <SectionEditor
-            key={section.id}
-            section={section}
-            sectionIndex={sectionIndex}
-            sectionCount={sections.length}
-            actions={actions}
-          />
-        ))}
-
-        <div className="flex flex-col gap-4 pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 px-5"
-            onClick={actions.addSection}
-          >
-            <Plus aria-hidden="true" />
-            Adicionar seção
-          </Button>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-4">
-            <Button asChild variant="outline" className="h-11 px-5">
-              <Link to={`/formularios/${form.id}`}>Cancelar</Link>
-            </Button>
-            <Button type="submit" className="h-11 px-5">
-              Salvar
-            </Button>
-          </div>
-        </div>
-      </form>
-    </section>
-  )
+    )
+  }
+  return <FormEditor key={id} form={form.data} />
 }

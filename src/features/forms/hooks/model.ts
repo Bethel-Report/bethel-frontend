@@ -6,7 +6,16 @@ export const fieldTypes = [
   { value: "radio", label: "Única escolha" },
 ] as const
 
-export type FieldType = (typeof fieldTypes)[number]["value"]
+export const apiFieldTypes = [
+  { value: "text", label: "Texto", apiType: "TEXT" },
+  { value: "number", label: "Número", apiType: "NUMBER" },
+  { value: "date", label: "Data", apiType: "DATE" },
+  { value: "boolean", label: "Sim ou não", apiType: "BOOLEAN" },
+  { value: "select", label: "Seleção única", apiType: "SELECT" },
+] as const
+
+export type FieldType =
+  (typeof fieldTypes)[number]["value"] | (typeof apiFieldTypes)[number]["value"]
 
 export type FieldOption = {
   id: string
@@ -19,6 +28,9 @@ export type Field = {
   type: FieldType
   required: boolean
   options: FieldOption[]
+  key?: string
+  financial?: boolean
+  validationRules?: string
 }
 
 export type Section = {
@@ -29,5 +41,5 @@ export type Section = {
 }
 
 export function isChoiceField(type: FieldType) {
-  return type === "checkbox" || type === "radio"
+  return type === "checkbox" || type === "radio" || type === "select"
 }

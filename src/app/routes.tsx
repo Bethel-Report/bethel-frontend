@@ -25,9 +25,24 @@ const FinancesPage = lazy(() =>
     default: m.FinancesPage,
   })),
 )
-const FormsPage = lazy(() =>
-  import("@/features/forms/pages/FormsPage").then((m) => ({
-    default: m.FormsPage,
+const FormsIndexPage = lazy(() =>
+  import("@/features/forms/pages/FormsIndexPage").then((m) => ({
+    default: m.FormsIndexPage,
+  })),
+)
+const NewFormPage = lazy(() =>
+  import("@/features/forms/pages/NewFormPage").then((m) => ({
+    default: m.NewFormPage,
+  })),
+)
+const AnswerFormPage = lazy(() =>
+  import("@/features/forms/pages/AnswerFormPage").then((m) => ({
+    default: m.AnswerFormPage,
+  })),
+)
+const ReportDetailsPage = lazy(() =>
+  import("@/features/forms/pages/ReportDetailsPage").then((m) => ({
+    default: m.ReportDetailsPage,
   })),
 )
 const FormDetailsPage = lazy(() =>
@@ -137,7 +152,16 @@ export function AppRoutes() {
               <Route path="/postagens/:id/editar" element={<EditPostPage />} />
               <Route path="/membros" element={<UsersPage />} />
               <Route path="/financas" element={<FinancesPage />} />
-              <Route path="/formularios" element={<FormsPage />} />
+              <Route path="/formularios" element={<FormsIndexPage />} />
+              <Route path="/formularios/novo" element={<NewFormPage />} />
+              <Route
+                path="/formularios/:id/responder"
+                element={<AnswerFormPage />}
+              />
+              <Route
+                path="/formularios/:id/respostas/:reportId"
+                element={<ReportDetailsPage />}
+              />
               <Route path="/formularios/:id" element={<FormDetailsPage />} />
               <Route
                 path="/formularios/:id/estrutura"

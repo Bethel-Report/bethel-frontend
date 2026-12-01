@@ -32,6 +32,21 @@ const navItems = [
 ]
 
 const pageRoutes = [
+  {
+    path: "/formularios/:id/respostas/:reportId",
+    title: "Detalhe da resposta",
+    navPath: "/formularios",
+  },
+  {
+    path: "/formularios/:id/responder",
+    title: "Responder formulário",
+    navPath: "/formularios",
+  },
+  {
+    path: "/formularios/novo",
+    title: "Criar formulário",
+    navPath: "/formularios",
+  },
   { path: "/betheis/novo", title: "Criar Bethel", navPath: "/betheis" },
   { path: "/betheis/:id/editar", title: "Editar Bethel", navPath: "/betheis" },
   { path: "/betheis/:id", title: "Detalhes do Bethel", navPath: "/betheis" },
@@ -39,7 +54,7 @@ const pageRoutes = [
   { path: "/membros/:id", title: "Detalhes do membro", navPath: "/membros" },
   {
     path: "/formularios/:id/estrutura",
-    title: "Editar estrutura",
+    title: "Editar formulário",
     navPath: "/formularios",
   },
   {
@@ -95,7 +110,6 @@ export function AppLayout() {
   return (
     <SidebarProvider mobileBreakpoint={1024}>
       <Navbar
-        profile={profile}
         pathname={activeNavPath}
         navItems={availableNavItems}
         isMember={isMember}
