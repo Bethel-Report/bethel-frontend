@@ -114,6 +114,24 @@ function renderPosts(path = "/postagens") {
 }
 
 describe("Postagens", () => {
+  it.each(["BETHELS", "USERS"] as const)(
+    "abre os detalhes sem destinatários quando o público é %s",
+    async (audience) => {
+      const response = { ...post, audience }
+      delete response.targetBethelIds
+      delete response.targetUserIds
+      vi.mocked(apiRequest).mockResolvedValueOnce(response)
+
+      renderPosts("/postagens/42")
+
+      const details = within(
+        await screen.findByRole("region", { name: post.title }),
+      )
+      expect(details.getByText(post.content)).toBeInTheDocument()
+      expect(details.queryByText("Destinatários")).not.toBeInTheDocument()
+    },
+  )
+
   it("abre os detalhes de uma postagem pela listagem", async () => {
     const user = userEvent.setup()
     renderPosts()

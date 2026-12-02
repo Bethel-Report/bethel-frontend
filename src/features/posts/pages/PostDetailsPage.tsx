@@ -83,9 +83,9 @@ export function PostDetailsPage() {
   const canManage = canManagePublication(permission, post.bethelId)
   const targets =
     post.audience === "BETHELS"
-      ? post.targetBethelIds
+      ? (post.targetBethelIds ?? [])
       : post.audience === "USERS"
-        ? post.targetUserIds
+        ? (post.targetUserIds ?? [])
         : []
 
   return (

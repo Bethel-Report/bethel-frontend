@@ -68,8 +68,8 @@ export function PublicationForm({
       audience:
         publication?.audience ?? (ownBethel ? "BETHELS" : "ALL_BETHELS"),
       activityDate: publication?.activityDate ?? "",
-      targetBethelIds: publication?.targetBethelIds.map(({ id }) => id) ?? [],
-      targetUserIds: publication?.targetUserIds.map(({ id }) => id) ?? [],
+      targetBethelIds: publication?.targetBethelIds?.map(({ id }) => id) ?? [],
+      targetUserIds: publication?.targetUserIds?.map(({ id }) => id) ?? [],
       displayFrom: publication?.displayFrom ?? "",
       displayUntil: publication?.displayUntil ?? "",
     },

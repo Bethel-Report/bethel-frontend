@@ -36,8 +36,8 @@ export type Publication = Omit<
 export type PublicationTarget = { id: number; name: string }
 
 export type PublicationDetail = Publication & {
-  targetBethelIds: PublicationTarget[]
-  targetUserIds: PublicationTarget[]
+  targetBethelIds?: PublicationTarget[]
+  targetUserIds?: PublicationTarget[]
 }
 
 export type PublicationFilters = {
