@@ -1,6 +1,5 @@
-import { CalendarDays, Eye } from "lucide-react"
-import { Link } from "react-router"
-import { Button } from "@/shared/components/button"
+import { CalendarDays } from "lucide-react"
+import { FormListAction } from "./FormListAction"
 import {
   ResponsiveRowContainer,
   ResponsiveRowDataContainer,
@@ -11,13 +10,15 @@ import {
   ResponsiveRowTitle,
 } from "@/shared/components/responsive-row"
 import { StatusBadge } from "@/shared/components/ui/StatusBadge"
-import { formatFormDate, type FormRecord } from "../data"
+import { formatFormDate } from "../data"
+import { formStatuses, type FormListItem } from "../api/queries"
 
 type FormsListProps = {
-  items: FormRecord[]
+  items: FormListItem[]
+  publishedOnly: boolean
 }
 
-export function FormsList({ items }: FormsListProps) {
+export function FormsList({ items, publishedOnly }: FormsListProps) {
   return (
     <ResponsiveRowList>
       {items.map((form) => (
@@ -26,9 +27,11 @@ export function FormsList({ items }: FormsListProps) {
           className="border-b border-muted-foreground/10 pb-4 last:border-b-0 last:pb-0"
         >
           <ResponsiveRowContainer>
-            <StatusBadge status={form.status} />
+            {!publishedOnly && (
+              <StatusBadge status={formStatuses[form.status]} />
+            )}
             <ResponsiveRowDataContainer>
-              <ResponsiveRowTitle>{form.title}</ResponsiveRowTitle>
+              <ResponsiveRowTitle>{form.name}</ResponsiveRowTitle>
               <ResponsiveRowSubtitle className="text-muted-foreground">
                 {form.description}
               </ResponsiveRowSubtitle>
@@ -38,31 +41,18 @@ export function FormsList({ items }: FormsListProps) {
                 <ResponsiveRowHighlightDetail>
                   <CalendarDays className="size-4 shrink-0" />
                   <span className="text-md">
-                    {formatFormDate(form.createdAt)}
+                    {form.openingDate ? formatFormDate(form.openingDate) : "—"}
                   </span>
                 </ResponsiveRowHighlightDetail>
                 <ResponsiveRowHighlightDetail>
                   <CalendarDays className="size-4 shrink-0" />
                   <span className="text-md">
-                    {formatFormDate(form.createdAt)}
+                    {form.closingDate ? formatFormDate(form.closingDate) : "—"}
                   </span>
                 </ResponsiveRowHighlightDetail>
               </div>
             </ResponsiveRowHighlight>
-            <Button
-              asChild
-              variant="ghost"
-              className="h-12 border border-muted-foreground/10 bg-muted-foreground/5 text-lg"
-            >
-              <Link
-                to={`/formularios/${form.id}`}
-                aria-label={`Visualizar ${form.title}`}
-                title={`Visualizar ${form.title}`}
-              >
-                <Eye aria-hidden="true" />
-                Visualizar
-              </Link>
-            </Button>
+            <FormListAction form={form} publishedOnly={publishedOnly} mobile />
           </ResponsiveRowContainer>
         </div>
       ))}

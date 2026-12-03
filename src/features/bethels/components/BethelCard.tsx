@@ -1,4 +1,4 @@
-import { ArrowRight, Landmark, MapPin, UsersRound } from "lucide-react"
+import { ArrowRight, Landmark, MapPin, Hash } from "lucide-react"
 import { Link } from "react-router"
 import { Button } from "@/shared/components/button"
 import {
@@ -8,7 +8,7 @@ import {
   CardTitle,
 } from "@/shared/components/card"
 import { StatusBadge } from "@/shared/components/ui/StatusBadge"
-import type { Bethel } from "../data"
+import type { Bethel } from "../api/bethels"
 
 type BethelCardProps = {
   bethel: Bethel
@@ -21,7 +21,7 @@ export function BethelCard({ bethel }: BethelCardProps) {
         <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
           <Landmark aria-hidden="true" className="size-5" />
         </div>
-        <StatusBadge status={bethel.status} />
+        <StatusBadge status={bethel.active ? "Ativo" : "Inativo"} />
       </CardHeader>
       <CardContent className="flex flex-1 flex-col px-5 pb-5 pt-0 sm:px-6 sm:pb-6">
         <CardTitle className="font-display text-lg leading-snug">
@@ -39,16 +39,14 @@ export function BethelCard({ bethel }: BethelCardProps) {
               <MapPin aria-hidden="true" className="size-4" />
               Localização
             </dt>
-            <dd className="text-right font-semibold">
-              {bethel.city}, {bethel.state}
-            </dd>
+            <dd className="text-right font-semibold">{bethel.city}</dd>
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="flex items-center gap-2 text-muted-foreground">
-              <UsersRound aria-hidden="true" className="size-4" />
-              Membros
+              <Hash aria-hidden="true" className="size-4" />
+              Número cadastral
             </dt>
-            <dd className="font-semibold">{bethel.members}</dd>
+            <dd className="font-semibold">{bethel.number}</dd>
           </div>
         </dl>
         <div className="flex justify-end z-10 mt-5">

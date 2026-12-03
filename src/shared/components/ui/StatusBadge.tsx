@@ -1,13 +1,30 @@
 import { Badge } from "@/shared/components/badge"
 
-type Status = "Ativo" | "Pendente" | "Inativo"
+type Status =
+  | "Ativo"
+  | "Pendente"
+  | "Inativo"
+  | "Publicado"
+  | "Rascunho"
+  | "Encerrado"
+  | "Enviado"
+  | "Reaberto"
+
+const success =
+  "bg-success-foreground text-success shadow-none hover:bg-success-foreground"
+const warning =
+  "bg-warning-foreground text-warning shadow-none hover:bg-warning-foreground"
+const muted = "bg-muted text-muted-foreground shadow-none hover:bg-muted"
 
 const STATUS_BADGE_MAP: Record<Status, string> = {
-  Ativo:
-    "bg-success-foreground text-success shadow-none hover:bg-success-foreground",
-  Pendente:
-    "bg-warning-foreground text-warning shadow-none hover:bg-warning-foreground",
-  Inativo: "bg-muted text-muted-foreground shadow-none hover:bg-muted",
+  Ativo: success,
+  Pendente: warning,
+  Inativo: muted,
+  Publicado: success,
+  Rascunho: warning,
+  Encerrado: muted,
+  Enviado: success,
+  Reaberto: warning,
 }
 
 type StatusBadgeProps = {

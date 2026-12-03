@@ -30,7 +30,6 @@ type NavItem = {
 }
 
 type NavbarProps = {
-  profile: string
   pathname: string
   isMember: boolean
   navItems: NavItem[]
@@ -38,14 +37,13 @@ type NavbarProps = {
 
 type NavbarContentProps = Pick<
   NavbarProps,
-  "profile" | "pathname" | "isMember" | "navItems"
+  "pathname" | "isMember" | "navItems"
 > & {
   onNavigate: () => void
   mobile?: boolean
 }
 
 function NavbarContent({
-  profile,
   pathname,
   isMember,
   navItems,
@@ -56,9 +54,11 @@ function NavbarContent({
 
   for (const item of navItems) {
     if (
-      (isMember &&
-        !["/", "/postagens", "/eleicoes", "/materiais"].includes(item.to)) ||
-      (profile !== "Grande Conselho" && item.to === "/formularios")
+      isMember &&
+      !["/", "/postagens", "/notificacoes", "/eleicoes", "/materiais"].includes(
+        item.to,
+      ) &&
+      !item.to.startsWith("/betheis/")
     ) {
       continue
     }

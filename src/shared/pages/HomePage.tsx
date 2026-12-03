@@ -1,27 +1,20 @@
-import { Landmark, Megaphone, Newspaper, UsersRound } from "lucide-react"
-import { bethels, postsWithBethel } from "@/features/bethels/data"
-import { users } from "@/features/users/data"
+import { Landmark, Newspaper, UsersRound } from "lucide-react"
+import { useBethels } from "@/features/bethels/api/queries"
+import { usePublications } from "@/features/posts/api/queries"
+import { useUsers } from "@/features/users/api/queries"
 import { Card } from "@/shared/components/card"
 import { PostSection } from "../components/ui/PostSection"
 
-const summary = [
-  { label: "Total de bethéis", value: bethels.length, icon: Landmark },
-  {
-    label: "Usuários ativos",
-    value: users.filter((user) => user.status === "Ativo").length,
-    icon: UsersRound,
-  },
-  {
-    label: "Total de postagens",
-    value: postsWithBethel.length,
-    icon: Newspaper,
-  },
-]
-
 export function HomePage() {
-  const announcements = postsWithBethel.filter(
-    ({ post }) => post.category === "Comunicado",
-  )
+  const bethels = useBethels({}, 1)
+  const users = useUsers({}, 1)
+  const publications = usePublications({ management: true }, 1)
+  const posts = usePublications({ order: "DESC" }, 5)
+  const totals = [
+    { label: "Total de bethéis", query: bethels, icon: Landmark },
+    { label: "Total de usuários", query: users, icon: UsersRound },
+    { label: "Total de postagens", query: publications, icon: Newspaper },
+  ]
 
   return (
     <div className="w-full max-w-[1280px] space-y-7 md:space-y-8">
@@ -37,7 +30,7 @@ export function HomePage() {
         </p>
 
         <div className="mt-7 grid gap-4 sm:grid-cols-2 md:mt-8 lg:grid-cols-3">
-          {summary.map(({ label, value, icon: Icon }) => (
+          {totals.map(({ label, query, icon: Icon }) => (
             <Card
               key={label}
               className="flex min-h-[140px] flex-col justify-between rounded-lg border-border p-5 shadow-sm"
@@ -48,30 +41,23 @@ export function HomePage() {
                   <Icon aria-hidden="true" className="size-5" />
                 </span>
               </div>
-              <p className="mt-2 font-display text-2xl font-bold">{value}</p>
+              <p className="mt-2 font-display text-2xl font-bold">
+                {query.data?.totalElements ??
+                  (query.isPending ? "Carregando…" : "Indisponível")}
+              </p>
             </Card>
           ))}
         </div>
       </section>
 
       <PostSection
-        title="Últimos comunicados"
-        description="Avisos e atualizações dos bethéis."
-        emptyMessage="Nenhum comunicado encontrado"
-        linkLabel="Ver todos os comunicados"
-        to="/postagens?categoria=Comunicado"
-        icon={Megaphone}
-        posts={announcements}
-      />
-
-      <PostSection
         title="Últimas postagens"
-        description="Publicações e atividades dos bethéis."
+        description="Publicações recentes do seu feed."
         emptyMessage="Nenhuma postagem encontrada"
         linkLabel="Ver todas as postagens"
         to="/postagens"
         icon={Newspaper}
-        posts={postsWithBethel}
+        query={posts}
       />
     </div>
   )

@@ -1,7 +1,10 @@
 import { ArrowRight, type LucideIcon } from "lucide-react"
 import { Link } from "react-router"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useBethelDetails } from "@/features/bethels/api/queries"
 import { BethelPostItem } from "@/features/bethels/components/BethelPostItem"
-import { postsWithBethel } from "@/features/bethels/data"
+import type { usePublications } from "@/features/posts/api/queries"
+import { PublicationQueryState } from "@/features/posts/components/PublicationQueryState"
 import { Button } from "@/shared/components/button"
 import { Card } from "@/shared/components/card"
 import { Separator } from "@/shared/components/separator"
@@ -13,7 +16,8 @@ type PostSectionProps = {
   linkLabel: string
   to: string
   icon: LucideIcon
-  posts: typeof postsWithBethel
+  query: ReturnType<typeof usePublications>
+  management?: boolean
 }
 
 export function PostSection({
@@ -23,8 +27,20 @@ export function PostSection({
   linkLabel,
   to,
   icon: Icon,
-  posts,
+  query,
+  management,
 }: PostSectionProps) {
+  const { profile } = useAuth()
+  const permission = profile?.permission
+  const bethels = useBethelDetails(
+    query.items.flatMap(({ bethelId }) =>
+      bethelId !== null &&
+      (permission?.role === "GRANDE_CONSELHO" ||
+        bethelId === permission?.bethelId)
+        ? [bethelId]
+        : [],
+    ),
+  )
   return (
     <section>
       <Card className="overflow-hidden rounded-lg border-border p-0 shadow-sm">
@@ -36,10 +52,24 @@ export function PostSection({
           </div>
         </div>
         <Separator />
-        {posts.length > 0 ? (
+        {query.isPending || query.isError ? (
+          <PublicationQueryState
+            title="Não foi possível carregar as publicações"
+            {...query}
+          />
+        ) : query.items.length > 0 ? (
           <ul className="divide-y divide-border px-4 sm:px-6">
-            {posts.slice(0, 5).map(({ post, bethel }) => (
-              <BethelPostItem key={post.id} post={post} bethel={bethel} />
+            {query.items.map((post) => (
+              <BethelPostItem
+                key={post.id}
+                post={post}
+                management={management}
+                bethel={
+                  post.bethelId === null
+                    ? undefined
+                    : bethels.get(post.bethelId)
+                }
+              />
             ))}
           </ul>
         ) : (
@@ -50,9 +80,6 @@ export function PostSection({
             />
             <p className="mt-3 font-display text-lg font-semibold">
               {emptyMessage}
-            </p>
-            <p className="mt-1 text-md text-muted-foreground">
-              Ainda não há publicações cadastradas nesta categoria.
             </p>
           </div>
         )}

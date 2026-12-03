@@ -1,11 +1,12 @@
 import { UserRoundPlus } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
-import { Link } from "react-router"
-import { newUserSchema, type NewUserFormValues } from "@/features/users/schemas"
+import { Link, useNavigate } from "react-router"
+import { toast } from "sonner"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { roleNames } from "@/features/auth/permissions"
 import { Button } from "@/shared/components/button"
 import { Card, CardContent, CardHeader } from "@/shared/components/card"
-import { Input } from "@/shared/components/input"
 import {
   Form,
   FormControl,
@@ -14,6 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/shared/components/form"
+import { Input } from "@/shared/components/input"
 import {
   Select,
   SelectContent,
@@ -23,32 +25,43 @@ import {
 } from "@/shared/components/select"
 import { Separator } from "@/shared/components/separator"
 import { Back } from "@/shared/components/ui/Back"
-
-const bethels = Array.from(
-  { length: 8 },
-  (_, index) => `Bethel nº ${String(index + 1).padStart(2, "0")}`,
-)
+import { useInviteUser } from "../api/queries"
+import { BethelPicker } from "@/features/bethels/components/BethelPicker"
+import { UserFormError } from "../components/UserFormError"
+import { invitationSchema, memberRoles, roles } from "../schemas"
 
 export function NewUserPage() {
-  const form = useForm<NewUserFormValues>({
-    resolver: zodResolver(newUserSchema),
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const invitation = useInviteUser()
+  const permission = profile?.permission
+  const isGrandCouncil = permission?.role === "GRANDE_CONSELHO"
+  const form = useForm({
+    resolver: zodResolver(invitationSchema),
     defaultValues: {
-      name: "",
       email: "",
-      phone: "",
-      role: "",
-      bethel: "",
+      bethelId: permission?.bethelId?.toString() ?? "",
     },
   })
-
-  function handleSubmit() {}
 
   return (
     <section aria-labelledby="new-user-title" className="w-full max-w-[1280px]">
       <Back />
-
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(handleSubmit)} noValidate>
+        <form
+          noValidate
+          onSubmit={form.handleSubmit((values) => {
+            invitation.mutate(
+              { ...values, bethelId: Number(values.bethelId) },
+              {
+                onSuccess: () => {
+                  toast.success("Convite criado.")
+                  navigate("/membros")
+                },
+              },
+            )
+          })}
+        >
           <Card className="w-full rounded-lg border-border shadow-sm">
             <CardHeader className="p-4 sm:p-6">
               <div className="flex items-start gap-3">
@@ -60,109 +73,73 @@ export function NewUserPage() {
                     id="new-user-title"
                     className="font-display text-lg font-bold leading-tight tracking-[-0.02em]"
                   >
-                    Adicionar membro
+                    Convidar membro
                   </h2>
                   <p className="text-md text-muted-foreground">
-                    Informe os dados e o vínculo do novo membro.
+                    Informe o e-mail e o vínculo do novo membro.
                   </p>
                 </div>
               </div>
             </CardHeader>
             <Separator />
             <CardContent className="space-y-4 p-4 sm:p-6">
-              <div className="w-full flex">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem className="w-full">
-                      <FormLabel className="text-md">
-                        Nome completo{" "}
-                        <span className="text-destructive">*</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          autoComplete="name"
-                          placeholder="Digite o nome completo"
-                          className="h-11 bg-card shadow-none"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="w-full flex gap-4 flex-col sm:flex-row">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem className="w-full">
-                      <FormLabel className="text-md">
-                        E-mail <span className="text-destructive">*</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          autoComplete="email"
-                          placeholder="nome@exemplo.com"
-                          className="h-11 bg-card shadow-none"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem className="w-full">
-                      <FormLabel className="text-md">Telefone</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="tel"
-                          autoComplete="tel"
-                          placeholder="(00) 00000-0000"
-                          className="h-11 bg-card shadow-none"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <div className="w-full flex gap-4 flex-col sm:flex-row">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem className="w-full">
+                    <FormLabel className="text-md">
+                      E-mail{" "}
+                      <span aria-hidden="true" className="text-destructive">
+                        *
+                      </span>
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="nome@exemplo.com"
+                        className="h-11 bg-card shadow-none"
+                        disabled={invitation.isPending}
+                        required
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="flex w-full flex-col gap-4 sm:flex-row">
                 <FormField
                   control={form.control}
                   name="role"
                   render={({ field }) => (
                     <FormItem className="w-full">
                       <FormLabel className="text-md">
-                        Perfil <span className="text-destructive">*</span>
+                        Perfil{" "}
+                        <span aria-hidden="true" className="text-destructive">
+                          *
+                        </span>
                       </FormLabel>
                       <Select
+                        value={field.value ?? ""}
                         onValueChange={field.onChange}
-                        value={field.value}
+                        disabled={invitation.isPending}
+                        required
                       >
                         <FormControl>
-                          <SelectTrigger className="h-11 bg-card shadow-none mb-0">
+                          <SelectTrigger className="mb-0 h-11 bg-card shadow-none">
                             <SelectValue placeholder="Selecione um perfil" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="conselho-bethel">
-                            Conselho de Bethel
-                          </SelectItem>
-                          <SelectItem value="membro-bethel">
-                            Membro de Bethel
-                          </SelectItem>
-                          <SelectItem value="grande-conselho">
-                            Grande Conselho
-                          </SelectItem>
+                          {(isGrandCouncil ? roles : memberRoles).map(
+                            (role) => (
+                              <SelectItem key={role} value={role}>
+                                {roleNames[role]}
+                              </SelectItem>
+                            ),
+                          )}
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -171,42 +148,46 @@ export function NewUserPage() {
                 />
                 <FormField
                   control={form.control}
-                  name="bethel"
+                  name="bethelId"
                   render={({ field }) => (
-                    <FormItem className="w-full">
-                      <FormLabel className="text-md">
-                        Bethel <span className="text-destructive">*</span>
-                      </FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="h-11 bg-card shadow-none mb-0">
-                            <SelectValue placeholder="Selecione um Bethel" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {bethels.map((bethel) => (
-                            <SelectItem key={bethel} value={bethel}>
-                              {bethel}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <FormItem className="w-full space-y-0">
+                      <p className="text-md font-medium">
+                        Bethel{" "}
+                        <span aria-hidden="true" className="text-destructive">
+                          *
+                        </span>
+                      </p>
+                      {isGrandCouncil ? (
+                        <BethelPicker
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={invitation.isPending}
+                        />
+                      ) : (
+                        <div className="flex min-h-11 items-center rounded-md border border-input bg-card px-3 text-md">
+                          {permission?.bethelName ??
+                            permission?.bethelId ??
+                            "Bethel indisponível"}
+                        </div>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
+              <UserFormError error={invitation.error} />
             </CardContent>
             <Separator />
-            <div className="flex flex-wrap justify-end gap-2 sm:gap-4 p-4 sm:p-6 flex-col-reverse sm:flex-row">
+            <div className="flex flex-col-reverse flex-wrap justify-end gap-2 p-4 sm:flex-row sm:gap-4 sm:p-6">
               <Button asChild variant="outline" className="h-11 px-5">
                 <Link to="/membros">Cancelar</Link>
               </Button>
-              <Button type="submit" className="h-11 px-5">
-                Cadastrar membro
+              <Button
+                type="submit"
+                className="h-11 px-5"
+                disabled={invitation.isPending}
+              >
+                {invitation.isPending ? "Criando convite…" : "Enviar convite"}
               </Button>
             </div>
           </Card>

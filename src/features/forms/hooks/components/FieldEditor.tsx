@@ -4,7 +4,7 @@ import { Checkbox } from "@/shared/components/checkbox"
 import { Input } from "@/shared/components/input"
 import { Label } from "@/shared/components/label"
 import { ItemActions } from "./ItemActions"
-import { fieldTypes, isChoiceField, type Field } from "../model"
+import { apiFieldTypes, isChoiceField, type Field } from "../model"
 import type { FormStructureActions } from "../useFormStructure"
 
 type FieldEditorProps = {
@@ -32,7 +32,7 @@ export function FieldEditor({
         </Label>
         <div className="flex items-center gap-2">
           <span className="text-md text-muted-foreground">
-            {fieldTypes.find(({ value }) => value === field.type)?.label}
+            {apiFieldTypes.find(({ value }) => value === field.type)?.label}
           </span>
           <ItemActions
             label={`campo ${fieldIndex + 1} da seção ${sectionIndex + 1}`}
@@ -53,6 +53,7 @@ export function FieldEditor({
         placeholder="Digite o nome do campo"
         className="h-11 bg-card shadow-none"
         required
+        maxLength={300}
       />
       <div className="flex items-center gap-2">
         <Checkbox

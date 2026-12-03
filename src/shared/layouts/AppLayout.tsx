@@ -1,6 +1,7 @@
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { canAccess, roleNames } from "@/features/auth/permissions"
 import {
+  Bell,
   LayoutDashboard,
   Landmark,
   Users,
@@ -20,6 +21,7 @@ const navItems = [
   { to: "/betheis", label: "Bethéis", icon: Landmark, group: "" },
   { to: "/membros", label: "Usuários e membros", icon: Users, group: "" },
   { to: "/postagens", label: "Postagens", icon: Newspaper, group: "" },
+  { to: "/notificacoes", label: "Notificações", icon: Bell, group: "" },
   {
     to: "/formularios",
     label: "Formulários",
@@ -30,13 +32,29 @@ const navItems = [
 ]
 
 const pageRoutes = [
+  {
+    path: "/formularios/:id/respostas/:reportId",
+    title: "Detalhe da resposta",
+    navPath: "/formularios",
+  },
+  {
+    path: "/formularios/:id/responder",
+    title: "Responder formulário",
+    navPath: "/formularios",
+  },
+  {
+    path: "/formularios/novo",
+    title: "Criar formulário",
+    navPath: "/formularios",
+  },
   { path: "/betheis/novo", title: "Criar Bethel", navPath: "/betheis" },
+  { path: "/betheis/:id/editar", title: "Editar Bethel", navPath: "/betheis" },
   { path: "/betheis/:id", title: "Detalhes do Bethel", navPath: "/betheis" },
   { path: "/membros/novo", title: "Adicionar membro", navPath: "/membros" },
   { path: "/membros/:id", title: "Detalhes do membro", navPath: "/membros" },
   {
     path: "/formularios/:id/estrutura",
-    title: "Editar estrutura",
+    title: "Editar formulário",
     navPath: "/formularios",
   },
   {
@@ -46,11 +64,17 @@ const pageRoutes = [
   },
   { path: "/postagens/novo", title: "Criar postagem", navPath: "/postagens" },
   {
+    path: "/postagens/:id/editar",
+    title: "Editar postagem",
+    navPath: "/postagens",
+  },
+  {
     path: "/postagens/:id",
     title: "Detalhes da postagem",
     navPath: "/postagens",
   },
   { path: "/perfil", title: "Meu perfil" },
+  { path: "/notificacoes", title: "Notificações", navPath: "/notificacoes" },
   { path: "/consolidado", title: "Relatório consolidado" },
 ]
 
@@ -68,14 +92,26 @@ export function AppLayout() {
     "Bethel Report"
   const navPathname = pageRoute?.navPath ?? pathname
 
+  const ownBethelId = user?.permission?.bethelId
+  const availableNavItems = navItems
+    .map((item) =>
+      item.to === "/betheis" && role !== "GRANDE_CONSELHO" && ownBethelId
+        ? { ...item, to: `/betheis/${ownBethelId}`, label: "Meu Bethel" }
+        : item,
+    )
+    .filter((item) => canAccess(role, item.to))
+  const activeNavPath =
+    navPathname === "/betheis" && role !== "GRANDE_CONSELHO"
+      ? pathname
+      : navPathname
+
   if (pathname === "/acesso") return <Outlet />
 
   return (
     <SidebarProvider mobileBreakpoint={1024}>
       <Navbar
-        profile={profile}
-        pathname={navPathname}
-        navItems={navItems.filter((item) => canAccess(role, item.to))}
+        pathname={activeNavPath}
+        navItems={availableNavItems}
         isMember={isMember}
       />
       <div className="flex min-w-0 flex-1 flex-col">

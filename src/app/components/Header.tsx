@@ -1,3 +1,4 @@
+import { NotificationMenu } from "@/features/notifications/components/NotificationMenu"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { Button } from "@/shared/components/button"
 import { useSidebar } from "@/shared/components/sidebar"
@@ -14,7 +15,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/shared/components/breadcrumb"
-import { LogOut, Menu } from "lucide-react"
+import { Link } from "react-router"
+import { LogOut, Menu, UserRound } from "lucide-react"
 import { UserAvatar } from "@/features/users/components/UserAvatar"
 import "./Header.css"
 
@@ -48,6 +50,9 @@ export function Header({ current }: HeaderProps) {
         </Breadcrumb>
       </div>
       <div className="flex shrink-0 items-center gap-3 sm:gap-5">
+        {profile?.permission && (
+          <NotificationMenu key={profile.id} userId={profile.id} />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger className="hover:bg-transparent" asChild>
             <Button variant="ghost" size="icon" aria-label="Menu do usuário">
@@ -55,6 +60,12 @@ export function Header({ current }: HeaderProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="user-menu-content p-0" align="end">
+            <DropdownMenuItem asChild className="cursor-pointer py-2 px-4">
+              <Link to="/perfil">
+                <UserRound aria-hidden="true" />
+                Meu perfil
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem
               className="cursor-pointer py-2 px-4"
               onSelect={() => void logout()}

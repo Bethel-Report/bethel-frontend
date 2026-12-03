@@ -1,6 +1,11 @@
 import { useState } from "react"
-import { ArrowDownRight, ArrowUpRight, Search, Wallet } from "lucide-react"
-import { normalizeSearchText } from "@/lib/utils"
+import { ArrowDownRight, ArrowUpRight, Wallet } from "lucide-react"
+import { useAuth } from "@/features/auth/hooks/useAuth"
+import { useBethelNames } from "@/features/bethels/api/queries"
+import { BethelPicker } from "@/features/bethels/components/BethelPicker"
+import { Skeleton } from "@/shared/components/skeleton"
+import { EmptyState } from "@/shared/components/ui/EmptyState"
+import { ErrorState } from "@/shared/components/ui/ErrorState"
 import { Input } from "@/shared/components/input"
 import {
   Select,
@@ -15,46 +20,48 @@ import { TransactionDialog } from "../components/TransactionDialog"
 import { SummaryCard } from "../components/SummaryCard"
 import { FinancesList } from "../components/FinancesList"
 import { FinancesTable } from "../components/FinancesTable"
-import { transactions } from "../data"
-import type { NewTransactionFormValues } from "../schemas"
+import { useTransactions } from "../api/queries"
+import type { TransactionType } from "../api/transactions"
+import { transactionTypeNames } from "../format"
 
 const pageSize = 5
 
-function amountInCents(value: string) {
-  return Math.round(Number(value.replace(",", ".")) * 100)
-}
-
 export function FinancesPage() {
-  const [financeTransactions, setFinanceTransactions] = useState(transactions)
-  const [query, setQuery] = useState("")
-  const [type, setType] = useState("all")
-  const [page, setPage] = useState(1)
+  const { profile } = useAuth()
+  const permission = profile?.permission
+  const isGrandCouncil = permission?.role === "GRANDE_CONSELHO"
+  const [selectedBethel, setSelectedBethel] = useState("all")
+  const [type, setType] = useState<TransactionType | "all">("all")
+  const [startDate, setStartDate] = useState("")
+  const [endDate, setEndDate] = useState("")
 
-  const search = normalizeSearchText(query.trim())
-  const filteredTransactions = financeTransactions.filter(
-    (transaction) =>
-      (type === "all" || transaction.type === type) &&
-      (!search ||
-        normalizeSearchText(transaction.description).includes(search)),
+  const showOverview = isGrandCouncil && selectedBethel === "all"
+  const bethelId = isGrandCouncil
+    ? Number(selectedBethel === "all" ? 0 : selectedBethel)
+    : (permission?.bethelId ?? 0)
+  const invalidPeriod = Boolean(startDate && endDate && startDate > endDate)
+  const filters = {
+    type: type === "all" ? undefined : type,
+    startDate: startDate || undefined,
+    endDate: endDate || undefined,
+  }
+  const listing = useTransactions(
+    showOverview ? "overview" : bethelId,
+    filters,
+    pageSize,
+    !invalidPeriod,
   )
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredTransactions.length / pageSize),
+  const bethelNames = useBethelNames(
+    isGrandCouncil
+      ? listing.items.map((transaction) => transaction.bethelId)
+      : [],
   )
-  const currentPage = Math.min(page, totalPages)
-  const firstItem = (currentPage - 1) * pageSize
-  const visibleTransactions = filteredTransactions.slice(
-    firstItem,
-    firstItem + pageSize,
-  )
+  if (!isGrandCouncil && permission?.bethelName && bethelId > 0) {
+    bethelNames.set(bethelId, permission.bethelName)
+  }
 
-  const income = financeTransactions
-    .filter((item) => item.type === "Receita")
-    .reduce((total, item) => total + item.amountInCents, 0)
-  const expenses = financeTransactions
-    .filter((item) => item.type === "Despesa")
-    .reduce((total, item) => total + item.amountInCents, 0)
-
+  const income = listing.data?.totalIncome ?? 0
+  const expenses = listing.data?.totalExpenses ?? 0
   const cards = [
     {
       label: "Total de receitas",
@@ -79,43 +86,41 @@ export function FinancesPage() {
     },
   ]
 
-  function handleCreate(values: NewTransactionFormValues) {
-    setFinanceTransactions((current) => [
-      {
-        description: values.description,
-        bethel: values.bethel,
-        dateTime: new Date().toISOString(),
-        type: values.type,
-        amountInCents: amountInCents(values.amount),
-        id: Math.max(0, ...current.map((item) => item.id)) + 1,
-      },
-      ...current,
-    ])
-    setQuery("")
-    setType("all")
-    setPage(1)
-  }
-
-  function handleEdit(id: number, values: NewTransactionFormValues) {
-    setFinanceTransactions((current) =>
-      current.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              description: values.description,
-              bethel: values.bethel,
-              type: values.type,
-              amountInCents: amountInCents(values.amount),
-            }
-          : item,
-      ),
-    )
-  }
-
-  function handleRemove(id: number) {
-    setFinanceTransactions((current) =>
-      current.filter((item) => item.id !== id),
-    )
+  const unavailableBethel = !showOverview && bethelId === 0
+  const isLoading = !unavailableBethel && listing.isFetching
+  const feedback = unavailableBethel ? (
+    <ErrorState
+      title="Bethel indisponível."
+      description="Seu perfil precisa estar vinculado a um Bethel para consultar movimentações."
+    />
+  ) : listing.isError ? (
+    <ErrorState
+      title="Não foi possível carregar as movimentações."
+      description={
+        listing.error?.message ?? "Tente carregar a listagem novamente."
+      }
+      onRetry={() => void listing.refetch()}
+      isRetrying={listing.isFetching}
+    />
+  ) : (
+    <EmptyState
+      title="Nenhuma movimentação encontrada."
+      description={
+        type !== "all" || startDate || endDate
+          ? "Ajuste os filtros para consultar outras movimentações."
+          : "As movimentações cadastradas aparecerão aqui."
+      }
+    />
+  )
+  const listProps = {
+    items: listing.items,
+    bethelNames,
+    pageSize,
+    isLoading,
+    feedback:
+      unavailableBethel || listing.isError || listing.items.length === 0
+        ? feedback
+        : null,
   }
 
   return (
@@ -129,103 +134,117 @@ export function FinancesPage() {
             Finanças
           </h1>
           <p className="mt-1.5 text-lg text-muted-foreground">
-            Acompanhe receitas, despesas e movimentações dos bethéis em um só
-            lugar.
+            {isGrandCouncil
+              ? "Acompanhe receitas, despesas e movimentações dos bethéis."
+              : "Acompanhe receitas e despesas do seu Bethel."}
           </p>
         </div>
         <div className="flex w-full justify-end md:w-fit">
-          <TransactionDialog onSave={handleCreate} />
+          {(isGrandCouncil || bethelId > 0) && (
+            <TransactionDialog
+              key={bethelId}
+              bethelId={bethelId || undefined}
+            />
+          )}
         </div>
       </div>
 
-      <div className="mt-7 grid gap-4 sm:grid-cols-3 md:mt-8">
-        {cards.map((card, index) => (
-          <SummaryCard
-            key={index}
-            label={card.label}
-            color={card.color}
-            value={card.value}
-            icon={card.icon}
-            iconClassName={card.iconClassName}
-          />
-        ))}
-      </div>
-
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-3 md:mt-8">
-        <div className="relative w-full md:max-w-96">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            aria-label="Buscar movimentações por descrição ou Bethel"
-            className="h-11 bg-card pl-9 shadow-none"
-            placeholder="Buscar movimentação"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setPage(1)
-            }}
-          />
+      {!unavailableBethel && !invalidPeriod && listing.isPending && (
+        <div
+          className="mt-7 grid gap-4 sm:grid-cols-3"
+          aria-label="Carregando totais"
+        >
+          {cards.map((card) => (
+            <Skeleton key={card.label} className="h-[140px]" />
+          ))}
         </div>
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          <Select
-            value={type}
-            onValueChange={(value) => {
-              setType(value)
-              setPage(1)
-            }}
+      )}
+      {!unavailableBethel && !invalidPeriod && listing.data && (
+        <div className="mt-7 grid gap-4 sm:grid-cols-3 md:mt-8">
+          {cards.map((card) => (
+            <SummaryCard key={card.label} {...card} />
+          ))}
+        </div>
+      )}
+
+      <div className="mt-7 flex flex-wrap items-end gap-3 md:mt-8">
+        {isGrandCouncil && (
+          <div className="w-full sm:w-56">
+            <BethelPicker
+              value={selectedBethel}
+              onChange={setSelectedBethel}
+              allowAll
+            />
+          </div>
+        )}
+        <Select
+          value={type}
+          onValueChange={(value: TransactionType | "all") => setType(value)}
+        >
+          <SelectTrigger
+            aria-label="Filtrar por tipo"
+            className="h-11 w-full bg-card shadow-none sm:w-[165px]"
           >
-            <SelectTrigger
-              aria-label="Filtrar por tipo"
-              className="h-11 w-full bg-card shadow-none md:w-[165px]"
-            >
-              <SelectValue className="text-md">
-                <span className="text-muted-foreground">Tipo:</span>{" "}
-                {type === "all" ? "Todos" : type}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent className="border-0">
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="Receita">Receita</SelectItem>
-              <SelectItem value="Despesa">Despesa</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+            <SelectValue>
+              <span className="text-muted-foreground">Tipo:</span>{" "}
+              {type === "all" ? "Todos" : transactionTypeNames[type]}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos</SelectItem>
+            <SelectItem value="RECEITA">Receita</SelectItem>
+            <SelectItem value="DESPESA">Despesa</SelectItem>
+          </SelectContent>
+        </Select>
+        <label className="grid flex-1 gap-1 text-md sm:flex-none">
+          Data inicial
+          <Input
+            type="date"
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+            className="h-11 bg-card shadow-none"
+          />
+        </label>
+        <label className="grid flex-1 gap-1 text-md sm:flex-none">
+          Data final
+          <Input
+            type="date"
+            value={endDate}
+            onChange={(event) => setEndDate(event.target.value)}
+            className="h-11 bg-card shadow-none"
+          />
+        </label>
       </div>
 
-      <div className="mt-5 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-        <div className="hidden md:block">
-          <FinancesTable
-            items={visibleTransactions}
-            onEdit={handleEdit}
-            onRemove={handleRemove}
-          />
+      {invalidPeriod ? (
+        <p role="alert" className="mt-5 text-md text-destructive">
+          A data inicial deve ser anterior ou igual à data final.
+        </p>
+      ) : (
+        <div className="mt-5 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <div className="hidden md:block">
+            <FinancesTable {...listProps} />
+          </div>
+          <div className="md:hidden">
+            <FinancesList {...listProps} />
+          </div>
+          {listing.isSuccess && !isLoading && listing.items.length > 0 && (
+            <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-3 border-t border-border px-5 text-md text-muted-foreground">
+              <PageIndicator
+                firstItem={listing.firstItem}
+                lastItem={listing.lastItem}
+                totalItems={listing.totalItems}
+              />
+              <Pagination
+                ariaLabel="Paginação de movimentações"
+                currentPage={listing.currentPage}
+                totalPages={listing.totalPages}
+                setPage={listing.setPage}
+              />
+            </div>
+          )}
         </div>
-        <div className="md:hidden">
-          <FinancesList
-            items={visibleTransactions}
-            onEdit={handleEdit}
-            onRemove={handleRemove}
-          />
-        </div>
-        <div className="flex min-h-[60px] items-center justify-between gap-3 border-t border-border px-5 text-md text-muted-foreground">
-          <PageIndicator
-            firstItem={filteredTransactions.length === 0 ? 0 : firstItem + 1}
-            lastItem={Math.min(
-              firstItem + pageSize,
-              filteredTransactions.length,
-            )}
-            totalItems={filteredTransactions.length}
-          />
-          <Pagination
-            ariaLabel="Paginação de movimentações"
-            currentPage={currentPage}
-            totalPages={totalPages}
-            setPage={setPage}
-          />
-        </div>
-      </div>
+      )}
     </section>
   )
 }

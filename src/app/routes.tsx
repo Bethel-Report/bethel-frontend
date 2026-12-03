@@ -25,9 +25,24 @@ const FinancesPage = lazy(() =>
     default: m.FinancesPage,
   })),
 )
-const FormsPage = lazy(() =>
-  import("@/features/forms/pages/FormsPage").then((m) => ({
-    default: m.FormsPage,
+const FormsIndexPage = lazy(() =>
+  import("@/features/forms/pages/FormsIndexPage").then((m) => ({
+    default: m.FormsIndexPage,
+  })),
+)
+const NewFormPage = lazy(() =>
+  import("@/features/forms/pages/NewFormPage").then((m) => ({
+    default: m.NewFormPage,
+  })),
+)
+const AnswerFormPage = lazy(() =>
+  import("@/features/forms/pages/AnswerFormPage").then((m) => ({
+    default: m.AnswerFormPage,
+  })),
+)
+const ReportDetailsPage = lazy(() =>
+  import("@/features/forms/pages/ReportDetailsPage").then((m) => ({
+    default: m.ReportDetailsPage,
   })),
 )
 const FormDetailsPage = lazy(() =>
@@ -55,6 +70,11 @@ const NewPostPage = lazy(() =>
     default: m.NewPostPage,
   })),
 )
+const EditPostPage = lazy(() =>
+  import("@/features/posts/pages/EditPostPage").then((m) => ({
+    default: m.EditPostPage,
+  })),
+)
 const PostDetailsPage = lazy(() =>
   import("@/features/posts/pages/PostDetailsPage").then((m) => ({
     default: m.PostDetailsPage,
@@ -63,6 +83,11 @@ const PostDetailsPage = lazy(() =>
 const NewBethelPage = lazy(() =>
   import("@/features/bethels/pages/NewBethelPage").then((m) => ({
     default: m.NewBethelPage,
+  })),
+)
+const EditBethelPage = lazy(() =>
+  import("@/features/bethels/pages/EditBethelPage").then((m) => ({
+    default: m.EditBethelPage,
   })),
 )
 const BethelDetailsPage = lazy(() =>
@@ -75,9 +100,25 @@ const NewUserPage = lazy(() =>
     default: m.NewUserPage,
   })),
 )
+const EditUserPage = lazy(() =>
+  import("@/features/users/pages/EditUserPage").then((m) => ({
+    default: m.EditUserPage,
+  })),
+)
+
 const UserDetailsPage = lazy(() =>
   import("@/features/users/pages/UserDetailsPage").then((m) => ({
     default: m.UserDetailsPage,
+  })),
+)
+const NotificationsPage = lazy(() =>
+  import("@/features/notifications/pages/NotificationsPage").then((m) => ({
+    default: m.NotificationsPage,
+  })),
+)
+const ProfilePage = lazy(() =>
+  import("@/features/users/pages/ProfilePage").then((m) => ({
+    default: m.ProfilePage,
   })),
 )
 const LoginPage = lazy(() =>
@@ -98,22 +139,36 @@ export function AppRoutes() {
             <Route path="/componentes" element={<ComponentsPage />} />
             <Route element={<AppLayout />}>
               <Route index path="/" element={<HomePage />} />
+              <Route path="/perfil" element={<ProfilePage />} />
+              <Route path="/notificacoes" element={<NotificationsPage />} />
 
               <Route path="/betheis" element={<BethelsPage />} />
+              <Route path="/betheis/:id/editar" element={<EditBethelPage />} />
               <Route path="/betheis/:id" element={<BethelDetailsPage />} />
               <Route path="/betheis/novo" element={<NewBethelPage />} />
               <Route path="/postagens" element={<PostsPage />} />
               <Route path="/postagens/:id" element={<PostDetailsPage />} />
               <Route path="/postagens/novo" element={<NewPostPage />} />
+              <Route path="/postagens/:id/editar" element={<EditPostPage />} />
               <Route path="/membros" element={<UsersPage />} />
               <Route path="/financas" element={<FinancesPage />} />
-              <Route path="/formularios" element={<FormsPage />} />
+              <Route path="/formularios" element={<FormsIndexPage />} />
+              <Route path="/formularios/novo" element={<NewFormPage />} />
+              <Route
+                path="/formularios/:id/responder"
+                element={<AnswerFormPage />}
+              />
+              <Route
+                path="/formularios/:id/respostas/:reportId"
+                element={<ReportDetailsPage />}
+              />
               <Route path="/formularios/:id" element={<FormDetailsPage />} />
               <Route
                 path="/formularios/:id/estrutura"
                 element={<EditFormStructurePage />}
               />
               <Route path="/membros/:id" element={<UserDetailsPage />} />
+              <Route path="/membros/:id/editar" element={<EditUserPage />} />
               <Route path="/membros/novo" element={<NewUserPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />

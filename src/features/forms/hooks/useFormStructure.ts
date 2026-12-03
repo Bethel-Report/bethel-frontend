@@ -1,6 +1,5 @@
 import { useState } from "react"
 import {
-  fieldTypes,
   isChoiceField,
   type Field,
   type FieldOption,
@@ -36,43 +35,10 @@ function createSection(): Section {
   return { id: crypto.randomUUID(), name: "", description: "", fields: [] }
 }
 
-function loadSections(formId: string): Section[] {
-  try {
-    const saved = localStorage.getItem(`form-structure:${formId}`)
-    if (!saved) return []
-
-    const sections = JSON.parse(saved) as Section[]
-    if (!Array.isArray(sections)) return []
-
-    return sections.map((section) => ({
-      ...section,
-      fields: section.fields.map((field) => {
-        const type = fieldTypes.some(({ value }) => value === field.type)
-          ? field.type
-          : "text"
-
-        return {
-          ...field,
-          type,
-          required: field.required === true,
-          options: Array.isArray(field.options)
-            ? field.options
-            : isChoiceField(type)
-              ? [createOption(), createOption()]
-              : [],
-        }
-      }),
-    }))
-  } catch {
-    return []
-  }
-}
-
-export function useFormStructure(formId: string) {
-  const [sections, setSections] = useState<Section[]>(() => {
-    const savedSections = loadSections(formId)
-    return savedSections.length > 0 ? savedSections : [createSection()]
-  })
+export function useFormStructure(initialSections: Section[] = []) {
+  const [sections, setSections] = useState<Section[]>(() =>
+    initialSections.length ? initialSections : [createSection()],
+  )
 
   function addSection() {
     setSections((current) => [...current, createSection()])
@@ -110,7 +76,10 @@ export function useFormStructure(formId: string) {
                   type,
                   required: false,
                   options: isChoiceField(type)
-                    ? [createOption(), createOption()]
+                    ? Array.from(
+                        { length: type === "select" ? 1 : 2 },
+                        createOption,
+                      )
                     : [],
                 },
               ],
@@ -208,10 +177,6 @@ export function useFormStructure(formId: string) {
     )
   }
 
-  function save() {
-    localStorage.setItem(`form-structure:${formId}`, JSON.stringify(sections))
-  }
-
   return {
     sections,
     addSection,
@@ -225,11 +190,10 @@ export function useFormStructure(formId: string) {
     addOption,
     updateOption,
     removeOption,
-    save,
   }
 }
 
 export type FormStructureActions = Omit<
   ReturnType<typeof useFormStructure>,
-  "sections" | "save"
+  "sections"
 >

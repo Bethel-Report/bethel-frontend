@@ -22,14 +22,17 @@ export function useAuthRouting() {
   const isLoading = status === "initializing" || status === "loading"
 
   if (status === "authenticated") {
+    const role = profile?.permission?.role
+    const home = canAccess(role, "/") ? "/" : "/postagens"
+
     if (pathname === "/login" || pathname === "/admission/complete") {
-      destination = "/"
+      destination = home
     } else if (
       pathname !== "/auth/error" &&
       pathname !== "/componentes" &&
-      !canAccess(profile?.permission?.role, pathname)
+      !canAccess(role, pathname)
     ) {
-      destination = "/auth/error"
+      destination = pathname === "/" && role ? home : "/auth/error"
     }
   }
 

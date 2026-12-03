@@ -6,5 +6,5 @@ const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
 })
 
 export function formatPostDate(value: string) {
-  return dateFormatter.format(new Date(`${value}T00:00:00Z`))
+  return dateFormatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 }
