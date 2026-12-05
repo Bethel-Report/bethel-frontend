@@ -10,6 +10,7 @@ import { PostSection } from "@/shared/components/ui/PostSection"
 import { StatusBadge } from "@/shared/components/ui/StatusBadge"
 import { useBethel } from "../api/queries"
 import { BethelStatusAction } from "../components/BethelStatusAction"
+import { BethelReportDialog } from "../components/BethelReportDialog"
 import { BethelQueryState } from "../components/BethelQueryState"
 import { Skeleton } from "@/shared/components/skeleton"
 
@@ -33,7 +34,12 @@ export function BethelDetailsPage() {
     )
   }
 
-  const canEdit = profile?.permission?.role === "GRANDE_CONSELHO"
+  const permission = profile?.permission
+  const canEdit = permission?.role === "GRANDE_CONSELHO"
+  const canExportReport =
+    canEdit ||
+    (permission?.role === "CONSELHO_DE_BETHEL" &&
+      permission.bethelId === bethel.id)
   const details = [
     { label: "Número cadastral", value: bethel.number },
     {
@@ -85,17 +91,25 @@ export function BethelDetailsPage() {
               ))}
             </dl>
           </CardContent>
-          {canEdit && (
+          {canExportReport && (
             <>
               <Separator />
               <div className="flex flex-wrap justify-end gap-2 p-4 sm:p-6">
-                <BethelStatusAction key={bethel.id} bethel={bethel} />
-                <Button asChild className="h-11 px-5">
-                  <Link to={`/betheis/${bethel.id}/editar`}>
-                    <Pencil aria-hidden="true" className="size-5" />
-                    Editar bethel
-                  </Link>
-                </Button>
+                <BethelReportDialog
+                  key={`report-${bethel.id}`}
+                  bethelId={bethel.id}
+                />
+                {canEdit && (
+                  <>
+                    <BethelStatusAction key={bethel.id} bethel={bethel} />
+                    <Button asChild className="h-11 px-5">
+                      <Link to={`/betheis/${bethel.id}/editar`}>
+                        <Pencil aria-hidden="true" className="size-5" />
+                        Editar bethel
+                      </Link>
+                    </Button>
+                  </>
+                )}
               </div>
             </>
           )}
