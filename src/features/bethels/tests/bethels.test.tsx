@@ -1,8 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { Role } from "@/features/auth/types"
 import { apiRequest } from "@/shared/api/client"
 import type { PageResponse } from "@/shared/hooks/use-paginated-list"
 import type { Bethel, BethelInput } from "../api/bethels"
@@ -15,9 +22,12 @@ vi.mock(import("@/shared/api/client"), async (importOriginal) => ({
   ...(await importOriginal()),
   apiRequest: vi.fn(),
 }))
-vi.mock("@/features/auth/hooks/useAuth", () => ({
-  useAuth: () => ({ profile: { permission: { role: "GRANDE_CONSELHO" } } }),
-}))
+const { useAuth } = vi.hoisted(() => ({ useAuth: vi.fn() }))
+vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuth }))
+
+function mockPermission(role: Role, bethelId: number | null = null) {
+  useAuth.mockReturnValue({ profile: { permission: { role, bethelId } } })
+}
 
 const bethelInput: BethelInput = {
   number: 7,
@@ -33,6 +43,8 @@ const listPath = "/api/bethels"
 const detailPath = "/api/bethels/7"
 
 beforeEach(() => {
+  vi.mocked(apiRequest).mockClear()
+  mockPermission("GRANDE_CONSELHO")
   const stored = new Map([[detailPath, bethel]])
 
   vi.mocked(apiRequest).mockImplementation(async (path, options) => {
@@ -58,6 +70,10 @@ beforeEach(() => {
         totalElements: 0,
         totalPages: 0,
       }
+    }
+
+    if (method === "POST" && path === `${detailPath}/report-generations`) {
+      return { id: 42, status: "PENDING" }
     }
 
     if (method === "POST" && path === listPath) {
@@ -197,6 +213,57 @@ describe("Bethéis", () => {
     expect(apiRequest).toHaveBeenCalledWith(detailPath, {
       method: "PUT",
       body: JSON.stringify(input),
+    })
+  })
+
+  it("valida o período e envia o POST com as opções escolhidas", async () => {
+    const user = userEvent.setup()
+    renderBethels("/betheis/7")
+    await user.click(
+      await screen.findByRole("button", { name: "Exportar relatório" }),
+    )
+
+    const dialog = screen.getByRole("dialog")
+    const fields = within(dialog)
+    await user.click(
+      fields.getByRole("combobox", { name: "Tipo de relatório" }),
+    )
+    await user.click(screen.getByRole("option", { name: "Financeiro" }))
+    await user.click(fields.getByRole("combobox", { name: "Formato" }))
+    await user.click(screen.getByRole("option", { name: "Excel (XLSX)" }))
+
+    fireEvent.change(fields.getByLabelText("Data inicial"), {
+      target: { value: "2026-11-01" },
+    })
+    fireEvent.change(fields.getByLabelText("Data final"), {
+      target: { value: "2026-10-31" },
+    })
+    await user.click(
+      fields.getByRole("button", { name: "Solicitar relatório" }),
+    )
+    expect(
+      await fields.findByText(
+        "A data final deve ser igual ou posterior à data inicial.",
+      ),
+    ).toBeInTheDocument()
+    const path = `${detailPath}/report-generations`
+    expect(apiRequest).not.toHaveBeenCalledWith(path, expect.anything())
+
+    fireEvent.change(fields.getByLabelText("Data final"), {
+      target: { value: "2026-11-30" },
+    })
+    await user.click(
+      fields.getByRole("button", { name: "Solicitar relatório" }),
+    )
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(apiRequest).toHaveBeenCalledWith(path, {
+      method: "POST",
+      body: JSON.stringify({
+        type: "FINANCEIRO",
+        format: "XLSX",
+        periodStart: "2026-11-01",
+        periodEnd: "2026-11-30",
+      }),
     })
   })
 

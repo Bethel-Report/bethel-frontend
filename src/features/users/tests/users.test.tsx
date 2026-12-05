@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError, apiRequest } from "@/shared/api/client"
 import type { PageResponse } from "@/shared/hooks/use-paginated-list"
 import type { User, UserInput, UserPermission } from "../api/users"
+import { ProfilePage } from "../pages/ProfilePage"
 import { EditUserPage } from "../pages/EditUserPage"
 import { NewUserPage } from "../pages/NewUserPage"
 import { UserDetailsPage } from "../pages/UserDetailsPage"
@@ -15,18 +16,11 @@ vi.mock(import("@/shared/api/client"), async (importOriginal) => ({
   ...(await importOriginal()),
   apiRequest: vi.fn(),
 }))
-vi.mock("@/features/auth/hooks/useAuth", () => ({
-  useAuth: () => ({
-    profile: {
-      id: 1,
-      permission: {
-        role: "CONSELHO_DE_BETHEL",
-        bethelId: 7,
-        bethelName: "Bethel Aurora",
-      },
-    },
-  }),
+const { useAuth, logout } = vi.hoisted(() => ({
+  useAuth: vi.fn(),
+  logout: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock("@/features/auth/hooks/useAuth", () => ({ useAuth }))
 
 const memberInput: UserInput = {
   name: "Ana Lima",
@@ -44,6 +38,20 @@ const memberPath = "/api/users/42"
 const permissionPath = "/api/permissions/8"
 
 beforeEach(() => {
+  vi.mocked(apiRequest).mockClear()
+  logout.mockClear()
+  useAuth.mockReturnValue({
+    profile: {
+      ...member,
+      id: 1,
+      permission: {
+        role: "CONSELHO_DE_BETHEL",
+        bethelId: 7,
+        bethelName: "Bethel Aurora",
+      },
+    },
+    logout,
+  })
   let storedMember = member
   let permission: UserPermission | null = {
     id: 8,
@@ -87,6 +95,8 @@ beforeEach(() => {
       return { id: 7, name: "Bethel Aurora" }
     }
 
+    if (path === "/api/users/me/delete" && method === "DELETE") return
+
     if (path === permissionPath && method === "DELETE") {
       permission = null
       return
@@ -105,6 +115,7 @@ function renderUsers(path = "/membros") {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/perfil" element={<ProfilePage />} />
           <Route path="/membros" element={<UsersPage />} />
           <Route path="/membros/novo" element={<NewUserPage />} />
           <Route path="/membros/:id" element={<UserDetailsPage />} />
@@ -202,5 +213,60 @@ describe("Usuários e membros", () => {
     expect(apiRequest).toHaveBeenCalledWith(permissionPath, {
       method: "DELETE",
     })
+  })
+})
+
+describe("Exclusão da própria conta", () => {
+  const path = "/api/users/me/delete"
+
+  it("oculta a opção para o Grande Conselho", () => {
+    useAuth.mockReturnValue({
+      profile: { ...member, permission: { role: "GRANDE_CONSELHO" } },
+      logout,
+    })
+    renderUsers("/perfil")
+    expect(
+      screen.queryByRole("button", { name: "Excluir conta" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("exclui a conta sem corpo após confirmação e encerra a sessão", async () => {
+    const user = userEvent.setup()
+    renderUsers("/perfil")
+    const trigger = screen.getByRole("button", { name: "Excluir conta" })
+    await user.click(trigger)
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancelar",
+      }),
+    )
+    expect(apiRequest).not.toHaveBeenCalled()
+    expect(logout).not.toHaveBeenCalled()
+
+    await user.click(trigger)
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Excluir conta",
+      }),
+    )
+    await waitFor(() => expect(logout).toHaveBeenCalledOnce())
+    expect(apiRequest).toHaveBeenCalledExactlyOnceWith(path, {
+      method: "DELETE",
+    })
+  })
+
+  it("exibe o erro da API e mantém a sessão se a exclusão falhar", async () => {
+    const user = userEvent.setup()
+    vi.mocked(apiRequest).mockRejectedValueOnce(
+      new ApiError(403, "Exclusão não permitida."),
+    )
+    renderUsers("/perfil")
+    await user.click(screen.getByRole("button", { name: "Excluir conta" }))
+    const dialog = within(screen.getByRole("dialog"))
+    await user.click(dialog.getByRole("button", { name: "Excluir conta" }))
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Exclusão não permitida.",
+    )
+    expect(logout).not.toHaveBeenCalled()
   })
 })

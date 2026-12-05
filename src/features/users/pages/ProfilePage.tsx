@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import { useAuth } from "@/features/auth/hooks/useAuth"
 import { canAccess, roleNames } from "@/features/auth/permissions"
 import { Button } from "@/shared/components/button"
+import { DeleteOwnAccountAction } from "../components/DeleteOwnAccountAction"
 import { UserDetailsLayout } from "../components/UserDetailsLayout"
 
 export function ProfilePage() {
@@ -11,6 +12,7 @@ export function ProfilePage() {
   if (!profile) return null
 
   const permission = profile.permission
+  const canDeleteAccount = permission?.role !== "GRANDE_CONSELHO"
   const editPath = `/membros/${profile.id}/editar`
   const canEdit =
     canAccess(permission?.role, editPath) &&
@@ -41,13 +43,18 @@ export function ProfilePage() {
           </>
         }
         actions={
-          canEdit && (
-            <Button asChild className="h-11 px-5">
-              <Link to={editPath} state={{ fromProfile: true }}>
-                <Pencil aria-hidden="true" className="size-5" />
-                Editar perfil
-              </Link>
-            </Button>
+          (canEdit || canDeleteAccount) && (
+            <>
+              {canEdit && (
+                <Button asChild className="h-11 px-5">
+                  <Link to={editPath} state={{ fromProfile: true }}>
+                    <Pencil aria-hidden="true" className="size-5" />
+                    Editar perfil
+                  </Link>
+                </Button>
+              )}
+              {canDeleteAccount && <DeleteOwnAccountAction />}
+            </>
           )
         }
       />

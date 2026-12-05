@@ -77,3 +77,7 @@ export function updatePermission(id: number, input: PermissionInput) {
 export function deletePermission(id: number) {
   return apiRequest<void>(`${permissionsPath}/${id}`, { method: "DELETE" })
 }
+
+export function deleteOwnAccount() {
+  return apiRequest<void>(`${usersPath}/me/delete`, { method: "DELETE" })
+}
