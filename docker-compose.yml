@@ -11,8 +11,12 @@ services:
     restart: unless-stopped
     networks:
       - net1
+      - observability
 
 networks:
   net1:
     external: true
     name: net1
+  observability:
+    external: true
+    name: bethel-observability
