@@ -1,4 +1,5 @@
 import { env } from "@/config/env"
+import { activePageContext, fetchApiWithTrace } from "@/observability"
 import { initializeSession, keycloak } from "@/features/auth/session"
 
 export class ApiError extends Error {
@@ -25,6 +26,7 @@ async function request(path: string, options: RequestInit) {
     throw new Error("Destino de API inválido.")
   }
 
+  const pageContext = activePageContext()
   await initializeSession()
 
   try {
@@ -46,7 +48,11 @@ async function request(path: string, options: RequestInit) {
     headers.set("Content-Type", "application/json")
   }
 
-  const response = await fetch(url, { ...options, headers, redirect: "error" })
+  const response = await fetchApiWithTrace(
+    url,
+    { ...options, headers, redirect: "error" },
+    pageContext,
+  )
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
