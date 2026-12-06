@@ -14,6 +14,12 @@ O usuário de negócio `admin@bethelreport.local` é controlado por `E2E_BOOTSTR
 
 O teste de autenticação lê `E2E_BOOTSTRAP_ADMIN_EMAIL` e `E2E_BOOTSTRAP_ADMIN_PASSWORD` do `.env.e2e` local do Compose. Use apenas a conta de teste deste realm isolado; nunca coloque credenciais em arquivos versionados.
 
+A suíte também percorre o convite e a conclusão de cadastro. O teste cria um e-mail único no domínio reservado `example.com`, lê a mensagem no Mailpit, configura a senha e os campos obrigatórios do perfil Keycloak em uma sessão separada, entra no sistema e conclui a admissão. Em caso de sucesso, o próprio fluxo de exclusão anonimiza o cadastro e remove a identidade Keycloak; o registro anonimizado permanece no PostgreSQL E2E. Se o fluxo falhar antes da admissão, o teste revoga o convite e remove a identidade temporária.
+
+O Bethel `Bethel E2E Convites` é criado pela interface quando ausente e reutilizado nas execuções seguintes. Ele permanece no banco E2E. A limpeza da conta temporária tem um prazo próprio de 30 segundos, inclusive quando o teste falha. O Mailpit conserva as mensagens para diagnóstico.
+
+Para executar somente esse fluxo, use `npm run e2e -- e2e/tests/admission.spec.ts --project=chromium` na raiz do front-end.
+
 As senhas geradas para o ambiente ficam no arquivo local ignorado `.env.e2e`; ele não é versionado. A conta técnica usa `E2E_KEYCLOAK_ADMIN` e `E2E_KEYCLOAK_ADMIN_PASSWORD` nesse arquivo.
 
 ## Inicialização
