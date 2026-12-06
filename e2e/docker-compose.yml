@@ -1,0 +1,245 @@
+name: bethel-report-e2e
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: bethel-e2e-postgres
+    environment:
+      POSTGRES_DB: ${E2E_POSTGRES_DB}
+      POSTGRES_USER: ${E2E_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${E2E_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${E2E_POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - postgres_e2e_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks: [e2e]
+
+  rabbitmq-definitions:
+    image: python:3.12-alpine
+    working_dir: /work
+    environment:
+      E2E_RABBITMQ_USERNAME: ${E2E_RABBITMQ_USERNAME}
+      E2E_RABBITMQ_PASSWORD: ${E2E_RABBITMQ_PASSWORD}
+    volumes:
+      - ./generate-rabbitmq-definitions.py:/work/generate.py:ro
+      - ../../bethel-message-broker/definitions.template.json:/input/definitions.template.json:ro
+      - ./.e2e-runtime:/runtime
+    command: ["python", "/work/generate.py"]
+    networks: [e2e]
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: bethel-e2e-rabbitmq
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${E2E_RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${E2E_RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:${E2E_RABBITMQ_PORT:-25672}:15672"
+    volumes:
+      - rabbitmq_e2e_data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./.e2e-runtime/definitions.json:/etc/rabbitmq/definitions.json:ro
+    depends_on:
+      rabbitmq-definitions:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [e2e]
+
+  minio:
+    build:
+      context: ../../bethel-backend/docker/minio
+    image: bethel-e2e-minio
+    container_name: bethel-e2e-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${E2E_MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${E2E_MINIO_SECRET_KEY}
+    ports:
+      - "127.0.0.1:${E2E_MINIO_PORT:-19000}:9000"
+      - "127.0.0.1:${E2E_MINIO_CONSOLE_PORT:-19001}:9001"
+    volumes:
+      - minio_e2e_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [e2e]
+
+  keycloak:
+    build:
+      context: ../../bethel-backend
+      dockerfile: docker/keycloak/Dockerfile
+    image: bethel-e2e-keycloak
+    container_name: bethel-e2e-keycloak
+    command: ["start", "--optimized", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${E2E_KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${E2E_KEYCLOAK_ADMIN_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:${E2E_KEYCLOAK_PORT:-18081}
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${E2E_KEYCLOAK_ADMIN_CLIENT_SECRET}
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${E2E_RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${E2E_RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: /
+      RABBITMQ_EMAIL_EXCHANGE: email.exchange
+      RABBITMQ_EMAIL_ROUTING_KEY: email.send
+    ports:
+      - "127.0.0.1:${E2E_KEYCLOAK_PORT:-18081}:8080"
+    volumes:
+      - keycloak_e2e_data:/opt/keycloak/data
+      - ../../bethel-backend/keycloak/realm:/opt/keycloak/data/import:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [e2e]
+
+  keycloak-init:
+    image: bethel-e2e-keycloak
+    entrypoint: ["/bin/bash", "/e2e/bootstrap-keycloak.sh"]
+    restart: "no"
+    volumes:
+      - ./bootstrap-keycloak.sh:/e2e/bootstrap-keycloak.sh:ro
+    environment:
+      KEYCLOAK_ADMIN: ${E2E_KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${E2E_KEYCLOAK_ADMIN_PASSWORD}
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${E2E_KEYCLOAK_ADMIN_CLIENT_SECRET}
+      BOOTSTRAP_ADMIN_ENABLED: ${E2E_BOOTSTRAP_ADMIN_ENABLED:-false}
+      BOOTSTRAP_ADMIN_EMAIL: ${E2E_BOOTSTRAP_ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${E2E_BOOTSTRAP_ADMIN_PASSWORD}
+      FRONTEND_CLIENT_ID: bethel-report-frontend
+      FRONTEND_URL: http://localhost:${E2E_FRONTEND_PORT:-3300}
+      INVITATION_REDIRECT_URL: http://localhost:${E2E_FRONTEND_PORT:-3300}/admission/complete
+      KEYCLOAK_EMAIL_FROM: noreply@bethelreport.e2e
+      GOOGLE_CLIENT_ID: ""
+      GOOGLE_CLIENT_SECRET: ""
+    depends_on:
+      keycloak:
+        condition: service_started
+    networks: [e2e]
+
+  backend:
+    build:
+      context: ../../bethel-backend
+      dockerfile: Dockerfile
+    image: bethel-e2e-backend
+    container_name: bethel-e2e-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: test
+      DATASOURCE_URL: jdbc:postgresql://postgres:5432/${E2E_POSTGRES_DB}
+      DATASOURCE_DB: ${E2E_POSTGRES_DB}
+      DATASOURCE_USERNAME: ${E2E_POSTGRES_USER}
+      DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD}
+      KEYCLOAK_ISSUER_URI: http://localhost:${E2E_KEYCLOAK_PORT:-18081}/realms/bethel-report
+      KEYCLOAK_SERVICE_URL: http://keycloak:8080/realms/bethel-report/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_SERVER_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN_REALM: bethel-report
+      KEYCLOAK_ADMIN_CLIENT_ID: bethel-backend-admin
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${E2E_KEYCLOAK_ADMIN_CLIENT_SECRET}
+      FRONTEND_CLIENT_ID: bethel-report-frontend
+      INVITATION_REDIRECT_URL: http://localhost:${E2E_FRONTEND_PORT:-3300}/admission/complete
+      BOOTSTRAP_ADMIN_ENABLED: ${E2E_BOOTSTRAP_ADMIN_ENABLED:-false}
+      BOOTSTRAP_ADMIN_EMAIL: ${E2E_BOOTSTRAP_ADMIN_EMAIL}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${E2E_MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${E2E_MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${E2E_MINIO_BUCKET}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${E2E_RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${E2E_RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: /
+      RABBITMQ_EMAIL_EXCHANGE: email.exchange
+      RABBITMQ_EMAIL_ROUTING_KEY: email.send
+      RABBITMQ_REPORT_EXCHANGE: report.exchange
+      RABBITMQ_REPORT_ROUTING_KEY: report.generate
+    ports:
+      - "127.0.0.1:${E2E_BACKEND_PORT:-18080}:8080"
+    depends_on:
+      keycloak-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [e2e]
+
+  worker:
+    build:
+      context: ../../bethel-worker
+      dockerfile: Dockerfile
+    image: bethel-e2e-worker
+    container_name: bethel-e2e-worker
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${E2E_RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${E2E_RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: /
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      MAIL_FROM: noreply@bethelreport.e2e
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${E2E_POSTGRES_DB}
+      DATABASE_USERNAME: ${E2E_POSTGRES_USER}
+      DATABASE_PASSWORD: ${E2E_POSTGRES_PASSWORD}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${E2E_MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${E2E_MINIO_SECRET_KEY}
+      MINIO_BUCKET: ${E2E_MINIO_BUCKET}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    networks: [e2e]
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: bethel-e2e-mailpit
+    ports:
+      - "127.0.0.1:${E2E_MAILPIT_SMTP_PORT:-11025}:1025"
+      - "127.0.0.1:${E2E_MAILPIT_UI_PORT:-18025}:8025"
+    networks: [e2e]
+
+volumes:
+  postgres_e2e_data:
+    name: bethel-report-e2e-postgres
+  rabbitmq_e2e_data:
+    name: bethel-report-e2e-rabbitmq
+  minio_e2e_data:
+    name: bethel-report-e2e-minio
+  keycloak_e2e_data:
+    name: bethel-report-e2e-keycloak
+
+networks:
+  e2e:
+    name: bethel-report-e2e-net
+    driver: bridge
