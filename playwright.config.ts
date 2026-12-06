@@ -1,9 +1,14 @@
 
 import { defineConfig, devices } from '@playwright/test';
+import { resolve } from 'node:path';
 import { loadEnv } from 'vite';
 
 const e2eEnv = loadEnv('e2e', process.cwd(), '');
+const serviceEnv = loadEnv('e2e', resolve(process.cwd(), 'e2e'), '');
 const baseURL = process.env.BASE_URL ?? e2eEnv.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3300';
+
+process.env.E2E_LOGIN_EMAIL ||= serviceEnv.E2E_BOOTSTRAP_ADMIN_EMAIL ?? '';
+process.env.E2E_LOGIN_PASSWORD ||= serviceEnv.E2E_BOOTSTRAP_ADMIN_PASSWORD ?? '';
 
 export default defineConfig({
   testDir: './e2e/tests',
