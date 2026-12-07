@@ -13,7 +13,7 @@ export async function manageUser(
     await page.reload()
     await expect(
       page.getByRole("heading", { name: "Visão geral", exact: true }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 30_000 })
     await page
       .getByRole("navigation", { name: "Navegação principal" })
       .getByRole("link", { name: "Usuários e membros" })

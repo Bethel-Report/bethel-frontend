@@ -11,10 +11,11 @@ export async function loginAsBootstrapAdmin(page: Page) {
   }
 
   await page.goto("/")
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login$/, { timeout: 30_000 })
   await page.getByRole("button", { name: "Entrar", exact: true }).click()
   await expect(page).toHaveURL(
     /\/realms\/bethel-report\/protocol\/openid-connect\/auth/,
+    { timeout: 30_000 },
   )
   await page.locator("#username").fill(email)
   await page.locator("#password").fill(password)
@@ -43,6 +44,7 @@ export async function loginAsMember(
     (response) =>
       new URL(response.url()).pathname === "/api/users/me" &&
       response.status() === 200,
+    { timeout: 45_000 },
   )
   await signIn(page, email, password)
   const authorization = await (

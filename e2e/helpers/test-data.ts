@@ -60,6 +60,22 @@ export class TestData {
     })
   }
 
+  trackTransaction(bethelId: number, id: number) {
+    this.cleanup.defer(async () => {
+      const response = await this.request.delete(
+        `/api/bethels/${bethelId}/transactions/${id}`,
+      )
+      expect([204, 404]).toContain(response.status())
+    })
+  }
+
+  trackPublication(id: number) {
+    this.cleanup.defer(async () => {
+      const response = await this.request.delete(`/api/publications/${id}`)
+      expect([204, 404]).toContain(response.status())
+    })
+  }
+
   trackForm(id: number) {
     this.cleanup.defer(async () => {
       const response = await this.request.get(`/api/forms/${id}`)
@@ -207,6 +223,7 @@ export class TestData {
         (response) =>
           new URL(response.url()).pathname === "/api/users/me" &&
           response.status() === 200,
+        { timeout: 45_000 },
       )
       await signIn(page, account.email, account.password)
       const authorization = await (

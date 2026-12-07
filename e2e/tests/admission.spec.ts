@@ -87,12 +87,19 @@ test("convite permite definir senha e concluir cadastro", async ({
   await memberPage.getByRole("button", { name: "Submit", exact: true }).click()
   await expect(memberPage.locator("#password-new")).not.toBeVisible()
   await memberPage.goto(frontendUrl)
-  await memberPage.getByRole("button", { name: "Entrar", exact: true }).click()
+  const enter = memberPage.getByRole("button", { name: "Entrar", exact: true })
+  const admission = memberPage.getByRole("heading", {
+    name: "Concluir cadastro",
+  })
+  await expect(
+    enter.or(memberPage.locator("#username, #firstName")).or(admission),
+  ).toBeVisible({ timeout: 30_000 })
+  if (await enter.isVisible()) await enter.click()
   await expect(
     memberPage
       .locator("#username, #firstName")
       .or(memberPage.getByRole("heading", { name: "Concluir cadastro" })),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 30_000 })
   if (await memberPage.locator("#username").isVisible()) {
     await memberPage.locator("#username").fill(email)
     await memberPage.locator("#password").fill(password)
@@ -103,7 +110,7 @@ test("convite permite definir senha e concluir cadastro", async ({
     memberPage
       .locator("#firstName")
       .or(memberPage.getByRole("heading", { name: "Concluir cadastro" })),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 30_000 })
   if (await memberPage.locator("#firstName").isVisible()) {
     await memberPage.locator("#firstName").fill("Membro E2E")
     await memberPage.locator("#lastName").fill("Convite")

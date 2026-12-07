@@ -46,7 +46,7 @@ export default defineConfig({
 
   outputDir: "./test-results",
   webServer: {
-    command: "npm run dev -- --config vite.e2e.config.ts --mode e2e",
+    command: "npm run e2e:serve",
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,

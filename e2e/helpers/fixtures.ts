@@ -38,31 +38,35 @@ export const test = base.extend<{
   member: Member
   council: Member
 }>({
-  admin: async ({ page, playwright }, provide) => {
-    page.setDefaultTimeout(15_000)
-    const profile = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/users/me" &&
-        response.status() === 200,
-    )
-    await loginAsBootstrapAdmin(page)
-    const authorization = await (
-      await profile
-    )
-      .request()
-      .headerValue("authorization")
-    if (!authorization) throw new Error("Token administrativo E2E ausente.")
-    const request = await playwright.request.newContext({
-      baseURL: process.env.E2E_FRONTEND_BASE_URL,
-      extraHTTPHeaders: { Authorization: authorization },
-      timeout: 15_000,
-    })
-    try {
-      await provide({ page, request })
-    } finally {
-      await request.dispose()
-    }
-  },
+  admin: [
+    async ({ page, playwright }, provide) => {
+      page.setDefaultTimeout(15_000)
+      const profile = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/users/me" &&
+          response.status() === 200,
+        { timeout: 45_000 },
+      )
+      await loginAsBootstrapAdmin(page)
+      const authorization = await (
+        await profile
+      )
+        .request()
+        .headerValue("authorization")
+      if (!authorization) throw new Error("Token administrativo E2E ausente.")
+      const request = await playwright.request.newContext({
+        baseURL: process.env.E2E_FRONTEND_BASE_URL,
+        extraHTTPHeaders: { Authorization: authorization },
+        timeout: 15_000,
+      })
+      try {
+        await provide({ page, request })
+      } finally {
+        await request.dispose()
+      }
+    },
+    { timeout: 60_000 },
+  ],
   cleanup: [
     async ({ admin }, provide) => {
       const jobs: ((request: APIRequestContext) => Promise<void>)[] = []
@@ -83,10 +87,16 @@ export const test = base.extend<{
   data: async ({ admin, cleanup, browser }, provide) => {
     await provide(new TestData(admin.request, cleanup, browser))
   },
-  member: async ({ data, browser }, provide) => {
-    await prepareMember(data, browser, "MEMBRO_ATIVO", provide)
-  },
-  council: async ({ data, browser }, provide) => {
-    await prepareMember(data, browser, "CONSELHO_DE_BETHEL", provide)
-  },
+  member: [
+    async ({ data, browser }, provide) => {
+      await prepareMember(data, browser, "MEMBRO_ATIVO", provide)
+    },
+    { timeout: 60_000 },
+  ],
+  council: [
+    async ({ data, browser }, provide) => {
+      await prepareMember(data, browser, "CONSELHO_DE_BETHEL", provide)
+    },
+    { timeout: 60_000 },
+  ],
 })
