@@ -6,6 +6,13 @@ on:
   push:
     branches: [develop, main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Lint
@@ -63,3 +70,22 @@ jobs:
 
       - run: yarn install --frozen-lockfile
       - run: yarn build
+
+  e2e:
+    name: E2E
+    needs: build
+    uses: ./.github/workflows/e2e.yml
+
+  ci-required:
+    name: CI aprovado
+    needs: [lint, typecheck, test, build, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Conferir resultado de todas as etapas
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")'

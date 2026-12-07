@@ -1,5 +1,9 @@
 # React + TypeScript + Vite
 
+## Testes E2E
+
+Consulte [`e2e/README.md`](e2e/README.md) para preparar o ambiente isolado. Depois de iniciar os serviços E2E, execute `npm run e2e`. A configuração Playwright inicia uma instância Vite dedicada na porta `3300` e usa o proxy E2E para a API; o proxy normal do Vite permanece separado.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
