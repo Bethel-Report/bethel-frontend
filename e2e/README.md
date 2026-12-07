@@ -152,3 +152,56 @@ As publicações de apoio são excluídas pela limpeza comum e as contas e Beth�
 Somente as falhas de carregamento são injetadas, via `page.route`, nas requisições GET da página do teste. A interceptação é removida antes de clicar em Tentar novamente. Não são simulados dados de sucesso, contas, permissões, gravações ou processamento pelo worker; nenhum serviço compartilhado é parado. O teste verifica recuperação da leitura, não falhas em gravações nem entrega em tempo real. A instrumentação de requests do Playwright desabilita o cache HTTP do contexto durante o cenário de falha.
 
 As contas, permissões e Bethéis são exclusivos; as publicações e movimentações são excluídas pela limpeza comum. Formulários publicados são encerrados; rascunhos, respostas, notificações e arquivos de gerações seguem a retenção já descrita neste documento.
+
+
+## GitHub Actions: execução automática e manual
+
+O workflow `.github/workflows/e2e.yml` executa a suíte Chromium em um runner Ubuntu 24.04 efêmero do GitHub. Ele permite execução manual por `workflow_dispatch` e é reutilizado pelo CI por `workflow_call`.
+
+1. Revise e faça commit dos arquivos desta integração no frontend.
+2. Publique o workflow na branch padrão do repositório para disponibilizar o botão de execução manual.
+3. Em **Actions → E2E → Run workflow**, selecione a branch do frontend que será validada.
+4. Consulte o resultado e baixe o artefato `e2e-<run_id>-<attempt>` em caso de falha.
+
+O frontend utiliza o commit selecionado pelo Actions. As outras três dependências são públicas e seus commits completos estão fixados em `e2e/dependencies.json`; nenhum token adicional é necessário. O checkout verifica se os commits efetivos correspondem ao manifesto. Para atualizar uma dependência, altere seu SHA em uma PR e execute este workflow antes de integrar. `versions.json` registra a combinação efetivamente usada.
+
+O runner organiza os quatro checkouts como pastas irmãs. O Compose local é reutilizado com `e2e/docker-compose.ci.yml`, que habilita o endpoint de prontidão do worker apenas no CI. As imagens são construídas com cache por serviço; o primeiro build, especialmente do MinIO, pode demorar. A execução tem limite de 45 minutos.
+
+O preparo gera senhas aleatórias, arquivos `.env.e2e` novos e uma conta administrativa exclusiva `admin@bethelreport.local`. Os segredos são mascarados no log. Arquivos de ambiente existentes nunca são sobrescritos. Os comandos que preparam ou encerram o stack recusam execução fora de um runner hospedado pelo GitHub. Não use este workflow em runner próprio com dados persistentes.
+
+Antes dos testes, são conferidos os serviços, a conclusão do bootstrap Keycloak, os endpoints HTTP, o usuário administrativo no PostgreSQL e a prontidão do worker. O Playwright inicia o frontend com o `webServer` existente, usando um worker e uma repetição de falhas no CI.
+
+Relatórios, screenshots, vídeos, traces e logs limitados dos serviços ficam como artefatos por sete dias. Os logs coletados removem os segredos gerados e tokens Bearer. Traces e vídeos podem conter dados e credenciais temporárias do teste: mantenha o acesso aos artefatos restrito; não publique o relatório em um site público. Arquivos de ambiente e dumps de banco não são enviados.
+
+A coleta de diagnóstico e o encerramento usam `always()`. Não são removidos volumes explicitamente; o GitHub descarta o runner ao final. Um cancelamento forçado pode interromper a limpeza, mas os recursos permanecem restritos à máquina descartável.
+
+A primeira execução remota ainda é necessária para validar esta combinação de commits e o tempo de build no runner. A integração automática está configurada, mas a validação real no GitHub ainda está pendente.
+
+
+### Sequência do CI
+
+Em pull requests e pushes para `develop` e `main`, o workflow `CI` executa:
+
+1. Lint, verificação de tipos e testes unitários em paralelo.
+2. Build, após o sucesso das três verificações.
+3. E2E, após o sucesso do build, usando o mesmo workflow da execução manual.
+4. Check final `CI aprovado`, que exige sucesso de todas as etapas, incluindo E2E. Falhas, cancelamentos e etapas puladas reprovam esse check.
+
+O workflow `notify-parent.yml` permanece integralmente com a configuração original: ele dispara independentemente em cada push para `develop`. Não é chamado pelo CI, e o CI/E2E não recebe `BETHEL_DISPATCH_TOKEN`. Uma falha no CI posterior ao push não bloqueia essa notificação. A aprovação deve ser exigida antes do merge, pela proteção da branch.
+
+Execuções antigas do mesmo evento e referência são canceladas quando chega uma nova. A execução manual tem um grupo de concorrência diferente, para não cancelar a execução automática.
+
+Após publicar e validar a primeira execução, configure a proteção de `develop` e `main` no GitHub:
+
+1. Exija pull request antes de integrar alterações.
+2. Exija o status check `CI aprovado`, selecionando o nome exato apresentado pelo GitHub na primeira execução e GitHub Actions como origem.
+3. Exija que a branch esteja atualizada antes do merge (modo estrito).
+4. Aplique a regra também aos administradores e remova exceções de bypass que permitam integrar código sem validação.
+
+Essas regras dependem da configuração do repositório e não são criadas por estes arquivos. Até habilitá-las, o CI registra falhas, mas não impede sozinho o merge. O check final evita aceitar o E2E como simplesmente pulado quando uma dependência falha. A execução manual isolada do E2E não produz `CI aprovado`.
+
+O fluxo resultante é: PR aprovada pelo CI → merge em `develop` → push dispara a notificação original. Isso valida a integração antes do merge; não garante esperar a repetição do E2E no commit pós-merge. Bloquear a notificação após esse push exigiria alterar o fluxo de notificação ou o repositório pai, o que não faz parte desta configuração.
+
+Se a equipe usar merge queue, será necessário também configurar o evento `merge_group` antes de exigir esse fluxo na fila. Documentação: [proteção de branches no GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+
+O build do frontend é executado no job anterior como validação; o Playwright ainda gera seu próprio build com as variáveis E2E. Artefatos do build de produção não são reutilizados como frontend de teste.

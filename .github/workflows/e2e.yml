@@ -1,0 +1,125 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: "true"
+      HUSKY: "0"
+      DOCKER_BUILD_SUMMARY: "false"
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
+    defaults:
+      run:
+        working-directory: bethel-frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: bethel-frontend
+          persist-credentials: false
+      - name: Resolver versões
+        id: dependencies
+        run: node e2e/ci.mjs resolve
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.dependencies.outputs.backend_repository }}
+          ref: ${{ steps.dependencies.outputs.backend_ref }}
+          path: bethel-backend
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.dependencies.outputs.worker_repository }}
+          ref: ${{ steps.dependencies.outputs.worker_ref }}
+          path: bethel-worker
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.dependencies.outputs.broker_repository }}
+          ref: ${{ steps.dependencies.outputs.broker_ref }}
+          path: bethel-message-broker
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.22.2
+          cache: yarn
+          cache-dependency-path: bethel-frontend/yarn.lock
+      - name: Preparar ambiente efêmero
+        id: prepare
+        run: node e2e/ci.mjs prepare
+      - run: yarn install --frozen-lockfile
+      - run: yarn playwright install --with-deps chromium
+      - uses: docker/setup-buildx-action@v4
+      - name: Build minio
+        uses: docker/build-push-action@v7
+        with:
+          context: bethel-backend/docker/minio
+          file: bethel-backend/docker/minio/Dockerfile
+          load: true
+          push: false
+          tags: bethel-e2e-minio:latest
+          cache-from: type=gha,scope=e2e-minio
+          cache-to: type=gha,scope=e2e-minio,mode=max
+      - name: Build keycloak
+        uses: docker/build-push-action@v7
+        with:
+          context: bethel-backend
+          file: bethel-backend/docker/keycloak/Dockerfile
+          load: true
+          push: false
+          tags: bethel-e2e-keycloak:latest
+          cache-from: type=gha,scope=e2e-keycloak
+          cache-to: type=gha,scope=e2e-keycloak,mode=max
+      - name: Build backend
+        uses: docker/build-push-action@v7
+        with:
+          context: bethel-backend
+          file: bethel-backend/Dockerfile
+          load: true
+          push: false
+          tags: bethel-e2e-backend:latest
+          cache-from: type=gha,scope=e2e-backend
+          cache-to: type=gha,scope=e2e-backend,mode=max
+      - name: Build worker
+        uses: docker/build-push-action@v7
+        with:
+          context: bethel-worker
+          file: bethel-worker/Dockerfile
+          load: true
+          push: false
+          tags: bethel-e2e-worker:latest
+          cache-from: type=gha,scope=e2e-worker
+          cache-to: type=gha,scope=e2e-worker,mode=max
+      - name: Iniciar serviços
+        run: docker compose --env-file e2e/.env.e2e -f e2e/docker-compose.yml -f e2e/docker-compose.ci.yml up -d --no-build --pull missing
+      - name: Aguardar prontidão
+        run: node e2e/ci.mjs wait
+      - name: Executar E2E
+        run: yarn e2e --project=chromium
+      - name: Coletar diagnóstico
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        run: node e2e/ci.mjs diagnostics
+      - name: Salvar relatório e diagnóstico
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            bethel-frontend/playwright-report/
+            bethel-frontend/test-results/
+            bethel-frontend/e2e/ci-artifacts/
+      - name: Encerrar stack efêmero
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        run: node e2e/ci.mjs down

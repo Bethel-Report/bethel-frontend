@@ -1,0 +1,6 @@
+services:
+  worker:
+    environment:
+      WORKER_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:18082:8080"
