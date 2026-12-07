@@ -1,5 +1,26 @@
-import { loadEnv, mergeConfig, defineConfig } from "vite"
+import {
+  loadEnv,
+  mergeConfig,
+  defineConfig,
+  type PreviewServer,
+  type ViteDevServer,
+} from "vite"
 import baseConfig from "./vite.config.ts"
+
+function receiveTelemetry(server: PreviewServer | ViteDevServer) {
+  server.middlewares.use("/telemetry/v1", (request, response, next) => {
+    if (
+      request.method !== "POST" ||
+      !/^\/(traces|logs)(?:\?|$)/.test(request.url ?? "")
+    ) {
+      next()
+      return
+    }
+    request.resume()
+    response.statusCode = 204
+    response.end()
+  })
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
@@ -15,6 +36,13 @@ export default defineConfig(({ mode }) => {
     },
   }
   return mergeConfig(baseConfig, {
+    plugins: [
+      {
+        name: "e2e-local-telemetry",
+        configureServer: receiveTelemetry,
+        configurePreviewServer: receiveTelemetry,
+      },
+    ],
     build: { outDir: ".e2e-dist", chunkSizeWarningLimit: 1000 },
     preview: service,
     server: service,

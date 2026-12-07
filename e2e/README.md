@@ -24,10 +24,12 @@ Os tópicos são independentes e podem executar em qualquer ordem, inclusive em 
 | `tests/users.spec.ts`     | Busca, filtros, detalhes, validação e edição persistida, permissões e autoexclusão              | Bethel, membro e permissão próprios preparados por APIs reais                  |
 | `tests/bethels.spec.ts`   | Cadastro, número duplicado, edição, situação e isolamento                                       | Bethel e membro próprios por API; segundo Bethel cadastrado pela interface     |
 | `tests/publications.spec.ts` | Criação direcionada, edição, upload e download, isolamento e exclusão | Dois Bethéis e sessões próprias; publicação e anexo criados pela interface |
+| `tests/notifications.spec.ts` | Entrega por destinatário, sino e lista, marcação como lida, contador, persistência e isolamento | Duas publicações direcionadas por API, membro destinatário e Conselho de outro Bethel |
+| `tests/report-generations.spec.ts` | Solicitação financeira em PDF e XLSX, período inválido, conclusão assíncrona, download, e-mail e isolamento | Conselho e membro com Bethéis próprios; movimentações preparadas por API |
 | `tests/transactions.spec.ts` | Receita e despesa, valor mínimo, edição persistida, totais, filtros, isolamento e exclusão | Conselho e membro com Bethéis próprios; movimentações criadas pela interface |
 | `tests/forms.spec.ts`     | Criação, publicação, rascunho de respostas, campos obrigatórios, envio, consulta e encerramento | Bethel e Conselho de Bethel próprios por API; formulário criado pela interface |
 
-As fixtures de `helpers/fixtures.ts` fornecem a sessão administrativa e sessões separadas com papel de membro ou Conselho de Bethel. `helpers/test-data.ts` registra os recursos de cada teste com identificadores únicos. Nos testes de usuários, Bethéis, formulários, publicações e transações, a conta é criada pela API `/api/users`, recebe permissão pela API `/api/permissions` e tem e-mail verificado, senha permanente e ações obrigatórias configurados pela API administrativa do Keycloak E2E. Essa preparação não lê mensagens do Mailpit nem percorre o fluxo de admissão. A API de criação de usuários pode enviar sua mensagem normal, que permanece no Mailpit.
+As fixtures de `helpers/fixtures.ts` fornecem a sessão administrativa e sessões separadas com papel de membro ou Conselho de Bethel. `helpers/test-data.ts` registra os recursos de cada teste com identificadores únicos. Nos testes de usuários, Bethéis, formulários, publicações, transações e geração de relatórios, a conta é criada pela API `/api/users`, recebe permissão pela API `/api/permissions` e tem e-mail verificado, senha permanente e ações obrigatórias configurados pela API administrativa do Keycloak E2E. Essa preparação não lê mensagens do Mailpit nem percorre o fluxo de admissão. A API de criação de usuários pode enviar sua mensagem normal, que permanece no Mailpit.
 
 A sessão usada nas verificações entra pelo front-end real. A limpeza usa o token da sessão real do membro. Se necessário, abre uma nova sessão da mesma conta temporária pelo front-end para obter outro token; não altera a configuração de clientes, roles ou realm.
 
@@ -46,6 +48,8 @@ npm run e2e -- e2e/tests/bethels.spec.ts --project=chromium
 npm run e2e -- e2e/tests/forms.spec.ts --project=chromium
 npm run e2e -- e2e/tests/publications.spec.ts --project=chromium
 npm run e2e -- e2e/tests/transactions.spec.ts --project=chromium
+npm run e2e -- e2e/tests/report-generations.spec.ts --project=chromium
+npm run e2e -- e2e/tests/notifications.spec.ts --project=chromium
 ```
 
 As senhas geradas para o ambiente ficam no arquivo local ignorado `.env.e2e`; ele não é versionado. A conta técnica usa `E2E_KEYCLOAK_ADMIN` e `E2E_KEYCLOAK_ADMIN_PASSWORD` nesse arquivo.
@@ -97,3 +101,27 @@ npm run e2e -- e2e/tests/admission.spec.ts e2e/tests/users.spec.ts --project=chr
 O `webServer` do Playwright executa `npm run e2e:serve`: gera um build com `--mode e2e` na pasta ignorada `.e2e-dist/` e inicia o Vite Preview com proxy para o back-end isolado. Assim, as rotas lazy já estão compiladas antes dos testes, sem recompilação ou otimização de dependências durante a navegação. Os scripts habituais `dev`, `build` e `preview` continuam com suas configurações próprias. A verificação de tipos pode ser executada separadamente com `npm run typecheck`.
 
 O build E2E usa `chunkSizeWarningLimit: 1000` (kB) para evitar o aviso do bundle principal atual, de aproximadamente 680 kB. Esse ajuste só muda o limite do aviso no E2E; não reduz o bundle nem altera o limite do build de produção.
+
+## Geração de relatórios
+
+`tests/report-generations.spec.ts` solicita relatórios financeiros PDF e XLSX pela tela Meu Bethel. O acompanhamento usa a API `/api/bethels/{id}/report-generations`, pois a interface atual oferece apenas solicitação e confirmação do envio por e-mail. O teste aguarda `COMPLETED` com prazo de 60 segundos por solicitação, sem exigir observar o estado intermediário `PROCESSING`, que pode durar menos que o intervalo de consulta. Falhas mostram o status e `failureReason` retornados pela API.
+
+O cenário exercita PostgreSQL, outbox, RabbitMQ, worker, MinIO e SMTP no Mailpit. Confere tipo e assinatura do arquivo, a presença do workbook no XLSX e a igualdade entre os bytes baixados e os recebidos no e-mail da conta temporária. Não compara a apresentação nem todas as células ou valores do conteúdo gerado. Formulários respondidos são cobertos pelo tópico de formulários; a exportação usa dados financeiros próprios.
+
+As movimentações são excluídas na limpeza e as contas e Bethéis seguem a limpeza comum. Solicitações, outbox, arquivos gerados no MinIO e e-mails permanecem como histórico E2E, pois não há endpoint de exclusão da geração. O teste não remove registros ou objetos diretamente.
+
+A confirmação do cenário usa o fechamento do diálogo, a resposta `201` e a consulta do registro persistido. Há uma lacuna visual observada: `BethelReportDialog` chama `toast.success`, mas o aplicativo atual não monta um `Toaster`, portanto essa mensagem não é exibida. O teste não exige essa mensagem nem modifica a interface.
+
+## Telemetria e execução interrompida
+
+O servidor exclusivo do E2E recebe `POST /telemetry/v1/traces` e `/telemetry/v1/logs` localmente, responde `204` e descarta o corpo, sem tentar usar o coletor de desenvolvimento na porta 4318. A instrumentação do aplicativo continua ativa; esta suíte não valida entrega ou armazenamento de telemetria. O proxy das APIs de negócio permanece ligado ao back-end E2E real.
+
+O trace é mantido desde a primeira falha, mesmo sem retry. Consulte o relatório com `npx playwright show-report`. O resultado `did not run` junto de `status: interrupted` em `test-results/.last-run.json` indica interrupção da execução; não equivale a uma falha individual em cada teste restante. Erros de páginas ou canais fechados durante a interrupção podem ser consequências dela.
+
+## Notificações
+
+`tests/notifications.spec.ts` cria duas publicações reais destinadas exclusivamente ao membro temporário. O cenário verifica as notificações geradas pelo back-end, o sino de notificações recentes, a lista completa, a marcação como lida pelas duas interfaces, a persistência após recarregar e a idempotência da marcação pela API. Outro usuário recebe `403` ao tentar consultar ou marcar as associações do destinatário; uma consulta do proprietário confirma que a tentativa não alterou seu estado.
+
+O contador exibido é comparado com a resposta real da API após a marcação, sem assumir que apenas as duas notificações próprias existam. Isso permite executar o teste junto de formulários, cuja publicação pode notificar todos os usuários ativos. O teste não depende de aguardar o polling de 60 segundos do sino: recarrega a sessão após preparar os eventos. Não valida entrega em tempo real.
+
+As publicações de apoio são excluídas pela limpeza comum e as contas e Bethéis seguem a limpeza das fixtures. Não há remoção direta de notificações no banco: os registros seguem o comportamento normal da aplicação e permanecem como histórico E2E quando retidos.
