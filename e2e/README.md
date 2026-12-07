@@ -14,11 +14,33 @@ O usuário de negócio `admin@bethelreport.local` é controlado por `E2E_BOOTSTR
 
 O teste de autenticação lê `E2E_BOOTSTRAP_ADMIN_EMAIL` e `E2E_BOOTSTRAP_ADMIN_PASSWORD` do `.env.e2e` local do Compose. Use apenas a conta de teste deste realm isolado; nunca coloque credenciais em arquivos versionados.
 
-A suíte também percorre o convite e a conclusão de cadastro. O teste cria um e-mail único no domínio reservado `example.com`, lê a mensagem no Mailpit, configura a senha e os campos obrigatórios do perfil Keycloak em uma sessão separada, entra no sistema e conclui a admissão. Em caso de sucesso, o próprio fluxo de exclusão anonimiza o cadastro e remove a identidade Keycloak; o registro anonimizado permanece no PostgreSQL E2E. Se o fluxo falhar antes da admissão, o teste revoga o convite e remove a identidade temporária.
+## Organização dos testes
 
-O Bethel `Bethel E2E Convites` é criado pela interface quando ausente e reutilizado nas execuções seguintes. Ele permanece no banco E2E. A limpeza da conta temporária tem um prazo próprio de 30 segundos, inclusive quando o teste falha. O Mailpit conserva as mensagens para diagnóstico.
+Os tópicos são independentes e podem executar em qualquer ordem, inclusive em paralelo. Nenhum teste usa a conta ou o Bethel criado por outro teste.
 
-Para executar somente esse fluxo, use `npm run e2e -- e2e/tests/admission.spec.ts --project=chromium` na raiz do front-end.
+| Arquivo                   | Cobertura                                                                                 | Preparação                                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `tests/admission.spec.ts` | Convite pela interface, e-mail no Mailpit, senha e perfil Keycloak, conclusão do cadastro | Bethel próprio criado por API; conta convidada pela interface              |
+| `tests/users.spec.ts`     | Busca, filtros, detalhes, validação e edição persistida, permissões e autoexclusão        | Bethel, membro e permissão próprios preparados por APIs reais              |
+| `tests/bethels.spec.ts`   | Cadastro, número duplicado, edição, situação e isolamento                                 | Bethel e membro próprios por API; segundo Bethel cadastrado pela interface |
+
+As fixtures de `helpers/fixtures.ts` fornecem a sessão administrativa e uma sessão separada do membro. `helpers/test-data.ts` registra os recursos de cada teste com identificadores únicos. Nos testes de usuários e Bethéis, o membro é criado pela API `/api/users`, recebe permissão pela API `/api/permissions` e tem e-mail verificado, senha permanente e ações obrigatórias configurados pela API administrativa do Keycloak E2E. Essa preparação não lê mensagens do Mailpit nem percorre o fluxo de admissão. A API de criação de usuários pode enviar sua mensagem normal, que permanece no Mailpit.
+
+A sessão usada nas verificações entra pelo front-end real. A limpeza usa o token da sessão real do membro. Se necessário, abre uma nova sessão da mesma conta temporária pelo front-end para obter outro token; não altera a configuração de clientes, roles ou realm.
+
+A admissão continua verificando o e-mail real e as telas do Keycloak. A autoexclusão pela interface fica no teste de usuários. Os testes de admissão e Bethéis limpam o membro pela API de autoexclusão. Essa operação remove a identidade Keycloak e mantém o cadastro anonimizado no PostgreSQL E2E. Se a admissão falhar antes de terminar, a limpeza revoga o convite e remove a identidade temporária.
+
+A limpeza tem um prazo próprio de 60 segundos, executa em ordem inversa à criação e continua tentando os demais recursos se uma operação falhar. Os Bethéis de apoio e o Bethel cadastrado pela interface são desativados; seus registros permanecem no banco E2E. Nenhum Bethel preexistente é reutilizado ou alterado. As mensagens permanecem no Mailpit para diagnóstico.
+
+As verificações de isolamento confirmam que o membro consulta seu próprio Bethel e recebe `403` ao consultar ou alterar o outro e ao listar todos os Bethéis. Uma nova leitura administrativa confirma que a tentativa negada não alterou os dados.
+
+Na raiz do front-end, cada tópico pode ser executado sozinho:
+
+```sh
+npm run e2e -- e2e/tests/admission.spec.ts --project=chromium
+npm run e2e -- e2e/tests/users.spec.ts --project=chromium
+npm run e2e -- e2e/tests/bethels.spec.ts --project=chromium
+```
 
 As senhas geradas para o ambiente ficam no arquivo local ignorado `.env.e2e`; ele não é versionado. A conta técnica usa `E2E_KEYCLOAK_ADMIN` e `E2E_KEYCLOAK_ADMIN_PASSWORD` nesse arquivo.
 

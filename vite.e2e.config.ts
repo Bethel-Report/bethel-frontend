@@ -1,5 +1,5 @@
 import { loadEnv, mergeConfig, defineConfig } from "vite"
-import baseConfig from "./vite.config"
+import baseConfig from "./vite.config.ts"
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
