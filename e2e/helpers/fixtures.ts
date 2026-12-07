@@ -1,6 +1,7 @@
 import {
   test as base,
   type APIRequestContext,
+  type Browser,
   type Page,
 } from "@playwright/test"
 import { loginAsBootstrapAdmin, loginAsMember } from "./auth"
@@ -9,11 +10,33 @@ import { TestData, type Account, type Bethel, type Cleanup } from "./test-data"
 type Admin = { page: Page; request: APIRequestContext }
 type Member = { page: Page; account: Account & { id: number }; bethel: Bethel }
 
+async function prepareMember(
+  data: TestData,
+  browser: Browser,
+  role: "MEMBRO_ATIVO" | "CONSELHO_DE_BETHEL",
+  provide: (actor: Member) => Promise<void>,
+) {
+  const bethel = await data.createBethel(
+    role === "CONSELHO_DE_BETHEL" ? "Conselho" : "Membro",
+  )
+  const account = await data.createMember(bethel, role)
+  const context = await browser.newContext()
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(15_000)
+    account.token = await loginAsMember(page, account.email, account.password)
+    await provide({ page, account, bethel })
+  } finally {
+    await context.close()
+  }
+}
+
 export const test = base.extend<{
   admin: Admin
   cleanup: Cleanup
   data: TestData
   member: Member
+  council: Member
 }>({
   admin: async ({ page, playwright }, provide) => {
     page.setDefaultTimeout(15_000)
@@ -61,16 +84,9 @@ export const test = base.extend<{
     await provide(new TestData(admin.request, cleanup, browser))
   },
   member: async ({ data, browser }, provide) => {
-    const bethel = await data.createBethel("Membro")
-    const account = await data.createMember(bethel)
-    const context = await browser.newContext()
-    try {
-      const page = await context.newPage()
-      page.setDefaultTimeout(15_000)
-      account.token = await loginAsMember(page, account.email, account.password)
-      await provide({ page, account, bethel })
-    } finally {
-      await context.close()
-    }
+    await prepareMember(data, browser, "MEMBRO_ATIVO", provide)
+  },
+  council: async ({ data, browser }, provide) => {
+    await prepareMember(data, browser, "CONSELHO_DE_BETHEL", provide)
   },
 })

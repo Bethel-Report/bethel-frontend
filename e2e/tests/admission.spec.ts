@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test"
 import { test } from "../helpers/fixtures"
+import { selectBethel } from "../helpers/bethel-picker"
 
 test("convite permite definir senha e concluir cadastro", async ({
   admin,
@@ -24,10 +25,7 @@ test("convite permite definir senha e concluir cadastro", async ({
   await page
     .getByRole("option", { name: "Membro ativo", exact: true })
     .click({ timeout: 10_000 })
-  await page.getByRole("button", { name: "Bethel" }).click()
-  await page
-    .getByRole("option", { name: bethel.name, exact: true })
-    .click({ timeout: 10_000 })
+  await selectBethel(page, bethel.name)
   await page.getByLabel("E-mail").fill(email)
   await expect(page.getByLabel("E-mail")).toHaveValue(email)
 

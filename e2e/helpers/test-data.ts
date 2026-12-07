@@ -60,6 +60,21 @@ export class TestData {
     })
   }
 
+  trackForm(id: number) {
+    this.cleanup.defer(async () => {
+      const response = await this.request.get(`/api/forms/${id}`)
+      expect(response.status()).toBe(200)
+      const form = await response.json()
+      if (form.status === "PUBLISHED") {
+        const closed = await this.request.patch(`/api/forms/${id}/close`)
+        expect(closed.status()).toBe(200)
+        expect((await closed.json()).status).toBe("CLOSED")
+      } else {
+        expect(["DRAFT", "CLOSED"]).toContain(form.status)
+      }
+    })
+  }
+
   trackAccount(topic: string): Account {
     const account: Account = {
       email: `e2e.${topic}.${randomUUID()}@example.com`,
@@ -105,7 +120,10 @@ export class TestData {
     return account
   }
 
-  async createMember(bethel: Bethel): Promise<Account & { id: number }> {
+  async createMember(
+    bethel: Bethel,
+    role: "MEMBRO_ATIVO" | "CONSELHO_DE_BETHEL" = "MEMBRO_ATIVO",
+  ): Promise<Account & { id: number }> {
     const account = this.trackAccount("member")
     const response = await this.request.post("/api/users", {
       data: {
@@ -125,7 +143,7 @@ export class TestData {
     account.admitted = true
     await this.configureIdentity(account)
     const permission = await this.request.post("/api/permissions", {
-      data: { userId: account.id, role: "MEMBRO_ATIVO", bethelId: bethel.id },
+      data: { userId: account.id, role, bethelId: bethel.id },
     })
     expect(permission.status()).toBe(201)
     if (!account.id) throw new Error("Membro E2E sem identificador.")

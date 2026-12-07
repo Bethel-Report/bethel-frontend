@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { selectBethel } from "./bethel-picker"
 
 export async function manageUser(
   page: Page,
@@ -55,10 +56,7 @@ export async function manageUser(
     await page.getByRole("option", { name: "Ativo", exact: true }).click()
     const row = table.getByRole("row").filter({ hasText: user.email })
     await expect(row).toContainText("Ativo")
-    await page.getByRole("button", { name: "Bethel" }).click()
-    await page
-      .getByRole("option", { name: user.bethelName, exact: true })
-      .click()
+    await selectBethel(page, user.bethelName)
     await expect(table).toHaveAttribute("aria-busy", "false")
     await row.getByRole("link", { name: /^Visualizar / }).click()
     await expect(page).toHaveURL(new RegExp(`${detailsPath}$`))
@@ -174,10 +172,7 @@ export async function manageUser(
     await expect(
       dialog.getByRole("combobox", { name: "Perfil" }),
     ).toContainText("Membro ativo")
-    await dialog.getByRole("button", { name: "Bethel" }).click()
-    await page
-      .getByRole("option", { name: user.bethelName, exact: true })
-      .click()
+    await selectBethel(page, user.bethelName)
     const created = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/permissions" &&
