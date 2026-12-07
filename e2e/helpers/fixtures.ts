@@ -37,6 +37,7 @@ export const test = base.extend<{
   data: TestData
   member: Member
   council: Member
+  otherCouncil: Member
 }>({
   admin: [
     async ({ page, playwright }, provide) => {
@@ -90,6 +91,12 @@ export const test = base.extend<{
   member: [
     async ({ data, browser }, provide) => {
       await prepareMember(data, browser, "MEMBRO_ATIVO", provide)
+    },
+    { timeout: 60_000 },
+  ],
+  otherCouncil: [
+    async ({ data, browser }, provide) => {
+      await prepareMember(data, browser, "CONSELHO_DE_BETHEL", provide)
     },
     { timeout: 60_000 },
   ],

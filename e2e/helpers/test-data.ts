@@ -76,6 +76,35 @@ export class TestData {
     })
   }
 
+  async createForm(topic: string) {
+    const response = await this.request.post("/api/forms", {
+      data: {
+        name: `Formulário E2E ${topic} ${randomUUID()}`,
+        description: "Dados próprios do cenário E2E",
+        referenceYear: new Date().getFullYear(),
+        openingDate: "2020-01-01",
+        closingDate: "2099-12-31",
+        fields: [
+          {
+            label: "Resposta E2E",
+            type: "TEXT",
+            required: true,
+            section: "Dados",
+            displayOrder: 1,
+          },
+        ],
+      },
+    })
+    expect(response.status()).toBe(201)
+    const form: {
+      id: number
+      name: string
+      fields: { id: number; label: string }[]
+    } = await response.json()
+    this.trackForm(form.id)
+    return form
+  }
+
   trackForm(id: number) {
     this.cleanup.defer(async () => {
       const response = await this.request.get(`/api/forms/${id}`)
@@ -139,8 +168,9 @@ export class TestData {
   async createMember(
     bethel: Bethel,
     role: "MEMBRO_ATIVO" | "CONSELHO_DE_BETHEL" = "MEMBRO_ATIVO",
+    topic = "member",
   ): Promise<Account & { id: number }> {
-    const account = this.trackAccount("member")
+    const account = this.trackAccount(topic)
     const response = await this.request.post("/api/users", {
       data: {
         email: account.email,

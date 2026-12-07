@@ -27,6 +27,8 @@ Os tópicos são independentes e podem executar em qualquer ordem, inclusive em 
 | `tests/notifications.spec.ts` | Entrega por destinatário, sino e lista, marcação como lida, contador, persistência e isolamento | Duas publicações direcionadas por API, membro destinatário e Conselho de outro Bethel |
 | `tests/report-generations.spec.ts` | Solicitação financeira em PDF e XLSX, período inválido, conclusão assíncrona, download, e-mail e isolamento | Conselho e membro com Bethéis próprios; movimentações preparadas por API |
 | `tests/transactions.spec.ts` | Receita e despesa, valor mínimo, edição persistida, totais, filtros, isolamento e exclusão | Conselho e membro com Bethéis próprios; movimentações criadas pela interface |
+| `tests/form-response-isolation.spec.ts` | Isolamento bilateral de listagem, consulta, gravação e envio; respostas preservadas e envio legítimo | Dois Conselhos de Bethéis distintos e formulário próprio por API |
+| `tests/listings.spec.ts` | Paginação, resultados vazios e recuperação de erros nas principais listagens; histórico de gerações pela API | Registros próprios para ultrapassar o tamanho de página, sem reutilizar histórico |
 | `tests/forms.spec.ts`     | Criação, publicação, rascunho de respostas, campos obrigatórios, envio, consulta e encerramento | Bethel e Conselho de Bethel próprios por API; formulário criado pela interface |
 
 As fixtures de `helpers/fixtures.ts` fornecem a sessão administrativa e sessões separadas com papel de membro ou Conselho de Bethel. `helpers/test-data.ts` registra os recursos de cada teste com identificadores únicos. Nos testes de usuários, Bethéis, formulários, publicações, transações e geração de relatórios, a conta é criada pela API `/api/users`, recebe permissão pela API `/api/permissions` e tem e-mail verificado, senha permanente e ações obrigatórias configurados pela API administrativa do Keycloak E2E. Essa preparação não lê mensagens do Mailpit nem percorre o fluxo de admissão. A API de criação de usuários pode enviar sua mensagem normal, que permanece no Mailpit.
@@ -46,6 +48,8 @@ npm run e2e -- e2e/tests/admission.spec.ts --project=chromium
 npm run e2e -- e2e/tests/users.spec.ts --project=chromium
 npm run e2e -- e2e/tests/bethels.spec.ts --project=chromium
 npm run e2e -- e2e/tests/forms.spec.ts --project=chromium
+npm run e2e -- e2e/tests/form-response-isolation.spec.ts --project=chromium
+npm run e2e -- e2e/tests/listings.spec.ts --project=chromium
 npm run e2e -- e2e/tests/publications.spec.ts --project=chromium
 npm run e2e -- e2e/tests/transactions.spec.ts --project=chromium
 npm run e2e -- e2e/tests/report-generations.spec.ts --project=chromium
@@ -125,3 +129,26 @@ O trace é mantido desde a primeira falha, mesmo sem retry. Consulte o relatóri
 O contador exibido é comparado com a resposta real da API após a marcação, sem assumir que apenas as duas notificações próprias existam. Isso permite executar o teste junto de formulários, cuja publicação pode notificar todos os usuários ativos. O teste não depende de aguardar o polling de 60 segundos do sino: recarrega a sessão após preparar os eventos. Não valida entrega em tempo real.
 
 As publicações de apoio são excluídas pela limpeza comum e as contas e Bethéis seguem a limpeza das fixtures. Não há remoção direta de notificações no banco: os registros seguem o comportamento normal da aplicação e permanecem como histórico E2E quando retidos.
+
+## Isolamento de respostas
+
+`tests/form-response-isolation.spec.ts` usa dois Conselhos com o mesmo papel e Bethéis distintos. Ambos criam respostas para o mesmo formulário; a listagem de cada sessão contém somente seu relatório. As consultas, alterações e tentativas de envio do relatório alheio retornam `403` nos dois sentidos. Uma nova leitura verifica que o conteúdo, a situação de rascunho e a data de envio permaneceram intactos. Cada Conselho recupera sua resposta na interface e consegue enviá-la; o Grande Conselho consulta os dois resultados. Não se usa um papel sem permissão de edição como substituto da verificação de isolamento.
+
+## Listagens e falhas
+
+`tests/listings.spec.ts` reúne cenários em etapas, com registros próprios e identificador exclusivo. A paginação verifica os identificadores visíveis, o avanço, o retorno e os limites dos controles, sem depender da quantidade de dados preexistentes.
+
+| Listagem | Paginação | Estado vazio | Falha e recuperação |
+| --- | --- | --- | --- |
+| Usuários | 7 contas próprias, página de 6 | Busca sem correspondência | `503` e nova tentativa real |
+| Bethéis | 7 Bethéis próprios, página de 6 | Busca sem correspondência | `503` e nova tentativa real |
+| Formulários | 6 rascunhos próprios filtrados, página de 5 | Busca sem correspondência | `503` e nova tentativa real |
+| Publicações | 11 publicações direcionadas, página de 6 | Busca sem correspondência | `503` e nova tentativa real |
+| Finanças | 6 movimentações do Bethel próprio, página de 5 | Período sem movimentações | `503` e nova tentativa real |
+| Notificações | 11 eventos direcionados à conta própria, página de 10 | Não exigido: publicações de formulários concorrentes também podem gerar notificações | `503` e nova tentativa real |
+| Respostas dos Bethéis | 6 respostas enviadas por Bethéis próprios, página de 5 | Formulário próprio antes dos envios | `503` e nova tentativa real |
+| Gerações de relatórios | 3 solicitações próprias em páginas de 2 pela API | Histórico próprio antes das solicitações | Parâmetro inválido retorna `400`; consulta válida retorna `200` |
+
+Somente as falhas de carregamento são injetadas, via `page.route`, nas requisições GET da página do teste. A interceptação é removida antes de clicar em Tentar novamente. Não são simulados dados de sucesso, contas, permissões, gravações ou processamento pelo worker; nenhum serviço compartilhado é parado. O teste verifica recuperação da leitura, não falhas em gravações nem entrega em tempo real. A instrumentação de requests do Playwright desabilita o cache HTTP do contexto durante o cenário de falha.
+
+As contas, permissões e Bethéis são exclusivos; as publicações e movimentações são excluídas pela limpeza comum. Formulários publicados são encerrados; rascunhos, respostas, notificações e arquivos de gerações seguem a retenção já descrita neste documento.
