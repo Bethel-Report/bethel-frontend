@@ -4,6 +4,19 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: bethel-frontend
+    env_file:
+      - .env
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
+    networks:
+      - net1
+      - observability
+
+networks:
+  net1:
+    external: true
+    name: net1
+  observability:
+    external: true
+    name: bethel-observability

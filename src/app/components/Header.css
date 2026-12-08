@@ -1,0 +1,6 @@
+.user-menu-content {
+  border-color: var(--border);
+  box-shadow:
+    0 12px 32px -8px rgb(43 42 52 / 22%),
+    0 4px 12px -4px rgb(43 42 52 / 12%);
+}

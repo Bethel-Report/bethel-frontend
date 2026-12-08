@@ -1,0 +1,14 @@
+{
+  "backend": {
+    "repository": "Bethel-Report/bethel-backend",
+    "ref": "8f378a42c6ca2293b0f7a8b07725e1ce9c55cc6f"
+  },
+  "worker": {
+    "repository": "Bethel-Report/bethel-worker",
+    "ref": "cd098561d4178a4abdbef54cdf212705d4662efc"
+  },
+  "broker": {
+    "repository": "Bethel-Report/bethel-message-broker",
+    "ref": "2f7f49b9620c3db4dc4c6323d0bc3ed1c9b3dd09"
+  }
+}
