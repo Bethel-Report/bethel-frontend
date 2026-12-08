@@ -1,77 +1,72 @@
-# React + TypeScript + Vite
+# Bethel Report Frontend
 
-## Testes E2E
+## Sobre
 
-Consulte [`e2e/README.md`](e2e/README.md) para preparar o ambiente isolado. Depois de iniciar os serviços E2E, execute `npm run e2e`. A configuração Playwright inicia uma instância Vite dedicada na porta `3300` e usa o proxy E2E para a API; o proxy normal do Vite permanece separado.
+Interface web do Bethel Report para membros e administradores acompanharem e gerenciarem as atividades dos Bethéis conforme suas permissões.
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+- Login e admissão de usuários por convite via Keycloak.
+- Gestão de Bethéis, usuários e perfis de acesso.
+- Feed de atividades, orientações e comunicados com anexos.
+- Criação e preenchimento de formulários, com consulta às respostas.
+- Registro de receitas e despesas e consulta ao resumo financeiro.
+- Solicitação de relatórios em PDF e XLSX com recebimento por e-mail.
+- Central de notificações com marcação de leitura.
 
-Currently, two official plugins are available:
+## Tecnologias
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- TanStack Query
+- Keycloak JS
 
-## React Compiler
+## Pré-requisitos
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Git
+- Docker com Compose v2 para execução em contêiner.
+- Backend e Keycloak ativos, com o cliente público `bethel-report-frontend` configurado para `http://localhost:3000`.
 
-## Expanding the ESLint configuration
+## Guia de instalação
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+1. **Clone o repositório.**
 
-```js
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
+   ```bash
+   git clone --branch develop https://github.com/Bethel-Report/bethel-frontend.git
+   cd bethel-frontend
+   ```
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+2. **Crie o arquivo de configuração.**
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+   ```bash
+   cp .env.example .env
+   ```
+
+   Os valores do exemplo apontam para a API na mesma origem e para o Keycloak em `http://localhost:8081`. Se mudar a origem do frontend, ajuste também as URLs de redirecionamento no `.env` e no cliente do Keycloak.
+
+3. **Inicie primeiro o broker e o backend.** Os respectivos guias configuram as redes `net1` e `bethel-observability`. [Message Broker](https://github.com/Bethel-Report/message-broker) · [Backend](https://github.com/Bethel-Report/bethel-backend)
+4. **Instale as dependências na imagem, compile e inicie o Nginx.**
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   Acesse `http://localhost:3000`. O Nginx encaminha `/api` para `backend:8080`. As variáveis `VITE_*` são incorporadas na compilação. Refaça o build após alterar o `.env`.
+
+## Testes
+
+Com Node.js 22.22.2 e Yarn Classic 1.x, instale as dependências e execute a suíte do Vitest na raiz do repositório.
+
+```bash
+yarn install --frozen-lockfile
+yarn test
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Para rodar os testes de ponta a ponta com Playwright, suba o ambiente Docker isolado. O Compose E2E espera os repositórios irmãos `bethel-backend`, `bethel-worker` e `bethel-message-broker` (nome local do clone de `message-broker`). [Guia do ambiente E2E](e2e/README.md)
 
-```js
-// eslint.config.js
-import reactX from "eslint-plugin-react-x"
-import reactDom from "eslint-plugin-react-dom"
+Com os serviços E2E ativos e as dependências do frontend instaladas, rode na raiz do repositório.
 
-export default defineConfig([
-  globalIgnores(["dist"]),
-  {
-    files: ["**/*.{ts,tsx}"],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs["recommended-typescript"],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ["./tsconfig.node.json", "./tsconfig.app.json"],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+yarn e2e:install
+yarn e2e --project=chromium
 ```
